@@ -69,7 +69,7 @@
         list: function () { return db().invoices; },
         custById: function (id) { return db().customers.find(function (c) { return c.id === id; }); },
         custByName: function (n) { return db().customers.find(function (c) { return low(c.name) === low(n); }); },
-        prodFor: function (name, sku) { return db().products.find(function (p) { return (sku && p.sku && low(p.sku) === low(sku)) || low(p.name) === low(name); }); },
+        prodFor: function (name, sku) { var P = db().products, ls = low(sku), ln = low(name); var both = P.find(function (p) { return ls && p.sku && low(p.sku) === ls && low(p.name) === ln; }); if (both) return both; var bs = P.filter(function (p) { return ls && p.sku && low(p.sku) === ls; }); if (bs.length === 1) return bs[0]; return P.find(function (p) { return low(p.name) === ln; }); },
         eligible: function (i) { return !!this.custById(i.custId); },
         numberOf: function (i) { return i.id; },
         bookNo: function (i, taken) { var n = String(i.id); return taken[n] ? 'SL-' + n : n; },
@@ -113,7 +113,7 @@
           var agg = {}, order = [];
           inv.forEach(function (x) {
             if (!x || !x.name) return;
-            var sku = String(x.sku || x.code || x.itemCode || ''), key = low(sku || x.name), a = agg[key];
+            var sku = String(x.sku || x.code || x.itemCode || ''), key = low(sku) + '|' + low(x.name), a = agg[key];
             if (!a) { a = agg[key] = { name: String(x.name), sku: sku, qty: 0, price: 0, vat: 16, unit: String(x.unit || x.uom || 'piece'), reorder: 0 }; order.push(key); }
             a.qty += parseFloat(x.qty) || 0;
             var pr = Number(x.sellingPrice || x.sellPrice || x.price || 0) || 0; if (pr && !a.price) a.price = pr;

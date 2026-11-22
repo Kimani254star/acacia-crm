@@ -117,6 +117,7 @@
     order.forEach(function (key) {
       var a = items[key], rec = { name: a.name, sku: a.sku, category: a.category, unit: a.unit, description: a.description, price: a.price, taxRate: a.tax ? a.tax.rate : null, taxLabel: a.tax ? a.tax.label : '', stock: a.qty, type: a.type }, hh = h(rec);
       var p = d.products.filter(function (x) { return x.bk === key; })[0];
+      if (!p && /^p:/.test(key)) { var lg = 'p:' + low(a.sku || a.name); p = d.products.filter(function (x) { return x.bk === lg; })[0]; if (p) p.bk = key; }
       if (!p) {
         if (d.products.some(function (x) { return !x.bk && ((a.sku && x.sku && low(x.sku) === low(a.sku)) || low(x.name) === low(a.name)); })) return;   /* a CRM product with the same SKU/name already exists: leave it alone */
         d.products.push(Object.assign({ id: 'pr_bk' + hx(key).slice(0, 8), active: true, bk: key, _bkh: hh, source: 'Acacia Books' }, rec)); ch = true;
@@ -180,6 +181,8 @@
       try { res = await w.AcaciaCloud.rpc('acx_crm_books_read', { p_company: u.companyId, p_keys: KEYS.concat(['orgInfo_' + u.companyId]), p_known: force === true ? {} : KNOWN }); }
       catch (e) { if (e && (e.status === 404 || e.code === 'missing')) { res = await w.AcaciaCloud.rpc('acx_books_read', { p_company: u.companyId, p_keys: KEYS }); } else throw e; }
       var got = 0; (res || []).forEach(function (r) { RAW[r.key] = r; KNOWN[r.key] = r.updated_at; got++; });
+      /* Books keeps stock per warehouse (inventory_<warehouse>): join them into the one list this module reads */
+      (function () { var all = [], any = false, last = null; Object.keys(RAW).forEach(function (k) { if (k.indexOf('inventory_') !== 0) return; var v = parseRow(k); if (Array.isArray(v)) { any = true; v.forEach(function (x) { if (x && typeof x === 'object') { if (!x.warehouse) x.warehouse = k.slice(10); all.push(x); } }); if (!last || String(RAW[k].updated_at) > String(last)) last = RAW[k].updated_at; } }); if (any) RAW.inventory = { key: 'inventory', value: JSON.stringify(all), updated_at: last }; })();
       if (got || !BK || force === true) {
         if (got) writeCache();
         BK = build();

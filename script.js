@@ -481,8 +481,8 @@ const SESSION_KEY = "acaciaCrmSession";
 const STORAGE_KEY = "acaciaCrmData";
 const uid = (p)=> p + "_" + Math.random().toString(36).slice(2,9);
 const todayISO = ()=> new Date().toISOString().slice(0,10);
-const fmtDate = (iso)=> { if(!iso) return "—"; const d=new Date(iso+"T00:00:00"); return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}); };
-const fmtMoney = (n)=> "KSh " + Number(n||0).toLocaleString('en-KE');
+const fmtDate = (iso)=> { if(!iso) return "—"; if(window.acxDate) return window.acxDate(iso); const d=new Date(iso+"T00:00:00"); return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}); };
+const fmtMoney = (n)=> window.acxMoney ? window.acxMoney(n) : "KSh " + Number(n||0).toLocaleString('en-KE');
 const daysBetween = (a,b)=> Math.round((new Date(b)-new Date(a))/86400000);
 const initials = (name)=> (name||"").split(" ").filter(Boolean).slice(0,2).map(s=>s[0].toUpperCase()).join("");
 
@@ -1891,7 +1891,7 @@ function openQuoteForm(){
       customerName: val("q_customer"), deal: val("q_deal"),
       date: val("q_date") || todayISO(), validUntil: val("q_valid"),
       taxRate: Number(val("q_tax")||0), status: "Draft",
-      owner: CURRENT_USER.name, items: [], notes: "", terms: "Payment due within 30 days of acceptance."
+      owner: CURRENT_USER.name, items: [], notes: "", terms: (DB.settings.quoteTerms || "Payment due within 30 days of acceptance.")
     };
     DB.quotes.push(q);
     addTimeline(q.id, "quote", `Quotation ${q.number} created.`);

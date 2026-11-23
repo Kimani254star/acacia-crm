@@ -15,7 +15,7 @@
   function sc(l) { return (typeof scopeOwn === 'function') ? scopeOwn(l || []) : (l || []); }
   function inR(d, a, b) { return !!d && d >= a && d <= b; }
   function num(n) { return Number(n || 0); }
-  function short(n) { n = num(n); if (n >= 1e6) return 'KES ' + (Math.round(n / 1e5) / 10) + 'M'; if (n >= 1e3) return 'KES ' + Math.round(n / 1e3) + 'K'; return 'KES ' + Math.round(n); }
+  function short(n) { n = num(n); var cu = window.acxCur ? window.acxCur() : 'KES'; if (n >= 1e6) return cu + ' ' + (Math.round(n / 1e5) / 10) + 'M'; if (n >= 1e3) return cu + ' ' + Math.round(n / 1e3) + 'K'; return cu + ' ' + Math.round(n); }
   function open(d) { return !String(d.stage || '').startsWith('Closed'); }
   function won(d) { return d.stage === 'Closed Won'; }
   function pct(cur, prev) { if (!prev) return cur ? 100 : null; return Math.round((cur - prev) / prev * 100); }
@@ -23,7 +23,7 @@
   /* ---------- period ---------- */
   function range() {
     var t = new Date(); t.setHours(0, 0, 0, 0); var s, e, ps, pe;
-    if (P.key === 'week') { var dow = (t.getDay() + 6) % 7; s = new Date(t); s.setDate(t.getDate() - dow); e = new Date(s); e.setDate(s.getDate() + 6); }
+    if (P.key === 'week') { var dow = (t.getDay() + 7 - (window.acxWeekStart ? window.acxWeekStart() : 1)) % 7; s = new Date(t); s.setDate(t.getDate() - dow); e = new Date(s); e.setDate(s.getDate() + 6); }
     else if (P.key === 'year') { s = new Date(t.getFullYear(), 0, 1); e = new Date(t.getFullYear(), 11, 31); }
     else if (P.key === 'custom' && P.from && P.to && P.from <= P.to) { s = new Date(P.from + 'T00:00:00'); e = new Date(P.to + 'T00:00:00'); }
     else { P.key = P.key === 'custom' ? 'custom' : 'month'; s = new Date(t.getFullYear(), t.getMonth(), 1); e = new Date(t.getFullYear(), t.getMonth() + 1, 0); }

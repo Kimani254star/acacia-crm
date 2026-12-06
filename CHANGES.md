@@ -46,3 +46,7 @@ M8  Leads, Accounts, Contacts and Deals lists now have: instant search (no focus
 M10 Contact detail page: profile, one-click Email / Call / WhatsApp, deals, quotations, activities (+ Task/Call/Meeting buttons) and notes. Contacts list, Ctrl+K search and the deal page now open it.
 M10 Multiple contacts per deal with roles (Decision maker, Influencer, Champion, Budget holder, User, Other); primary contact still shown.
 M9  Notes & history panel on leads, contacts, deals and accounts: write notes, @Name mentions notify the teammate, and one feed merges notes, timeline events and activities. Authors and Administrators can delete notes. Lead notes move to the deal when the lead is converted.
+
+## Dashboard redesign (6 Dec 2026)
+Dashboard rebuilt to match the "CRM Dashboard UI V2" video: greeting header with your first name, 7D / 30D / 90D / 12M / Custom range, Export and New deal buttons, lime Open pipeline card, Deals won / New leads / Expected revenue cards with trend lines, Revenue won chart (this period against previous), dark Pipeline by stage panel with lead conversion, Recent activity, Upcoming follow-ups, Deals needing attention, Salesperson performance and the Acacia AI card.
+Only acacia-dashboard.js changed (plus the cache version in sw.js). Same data, same permissions scoping, light and dark theme, phone layout. The sidebar, other pages and Acacia AI panel are untouched.

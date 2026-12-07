@@ -50,3 +50,6 @@ M9  Notes & history panel on leads, contacts, deals and accounts: write notes, @
 ## Dashboard redesign (6 Dec 2026)
 Dashboard rebuilt to match the "CRM Dashboard UI V2" video: greeting header with your first name, 7D / 30D / 90D / 12M / Custom range, Export and New deal buttons, lime Open pipeline card, Deals won / New leads / Expected revenue cards with trend lines, Revenue won chart (this period against previous), dark Pipeline by stage panel with lead conversion, Recent activity, Upcoming follow-ups, Deals needing attention, Salesperson performance and the Acacia AI card.
 Only acacia-dashboard.js changed (plus the cache version in sw.js). Same data, same permissions scoping, light and dark theme, phone layout. The sidebar, other pages and Acacia AI panel are untouched.
+
+## Home page fix (7 Dec 2026)
+index.html no longer loads the landing page from acacia-books.vercel.app (that Vercel deployment returned 404 DEPLOYMENT_NOT_FOUND and covered the whole CRM). The CRM's own built-in home page, with Log in and Create account, shows instead.

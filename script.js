@@ -666,6 +666,7 @@ const NAV = [
 
 let currentView = "dashboard";
 let currentDetail = null; // {type, id}
+window.AcaciaCRMGetState = function(){ return { DB: DB, user: CURRENT_USER, detail: currentDetail, stages: PIPELINE_STAGES }; };
 
 function renderNav(){
   const el = document.getElementById("navlist");

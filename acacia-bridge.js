@@ -248,7 +248,7 @@
         list: function () { return db().deals; },
         contactById: function (id) { return db().contacts.find(function (c) { return c.id === id; }); },
         contactByName: function (n) { var self = A.crm.cust; return db().contacts.find(function (c) { return low(self.nameOf(c)) === low(n); }); },
-        eligible: function (d) { return !!(d.invoiceNumber && d.contact && (d.items || []).length && d.stage === 'Closed Won' && this.contactById(d.contact)); },
+        eligible: function (d) { return false; },
         numberOf: function (d) { return d.invoiceNumber; },
         bookNo: function (d, taken) { var n = String(d.invoiceNumber); return taken[n] ? 'CR-' + n : n; },
         toBooks: function (d, creating, taken) {
@@ -260,7 +260,7 @@
           var base = { invoiceNumber: this.bookNo(d, taken || {}), date: d.invoiceDate || d.created || today(), customer: nm, customerName: nm, netDays: Number(d.netDays) || 0, dueDate: d.dueDate || d.invoiceDate || today() };
           var o = bookInvoice(base, items, creating, 'CRM'); if (creating) { o.salesPerson = d.owner || ''; o.lpo = d.lpo || ''; } return o;
         },
-        make: function (b) {
+        make: function (b) { return null; /* Books invoices are displayed by acacia-books-crm.js and never become CRM Deals. */
           var c = this.contactByName(b.customer); if (!c) return null;
           var u = user() || {}, items = (b.items || []).map(function (i) { return { description: i.desc || i.product || 'Item', type: 'product', qty: Number(i.qty) || 1, price: Number(i.price) || 0, discount: Number(i.discount) || 0, tax: low(i.category) === 'exempt' ? 'exempt' : String(Number(i.vatRate) || 0) }; });
           var sub = 0; items.forEach(function (l) { sub += l.qty * l.price * (1 - l.discount / 100); });
@@ -268,8 +268,8 @@
           var d = { id: 'deal_bk' + hx(String(b.id)).slice(0, 7), name: 'Invoice ' + (b.invoiceNumber || ''), account: c.account || '', contact: c.id, owner: u.name || c.owner || '', probability: 100, closing: b.date || '', type: 'New Business', source: 'Acacia Books', invoiceNumber: b.invoiceNumber || '', invoiceDate: b.date || '', netDays: Number(b.netDays) || 0, dueDate: b.dueDate || b.date || '', basis: 'accrual', currency: b.currency || 'KES', exchangeRate: 1, items: items, created: today(), subTotal: sub, discountTotal: 0, taxable: sub, vat: Number(b.vat) || 0, total: tot, amount: tot };
           return d;
         },
-        pay: function (d, b) { d.stage = low(b.status) === 'draft' ? 'Proposal' : 'Closed Won'; },
-        apply: function (d, b) { var n = this.make(b); if (!n) return; Object.keys(n).forEach(function (k) { if (k !== 'id' && k !== 'owner' && k !== 'created' && k !== 'stage') d[k] = n[k]; }); },
+        pay: function (d, b) { /* Invoice payment state belongs to Books, not Deal stage. */ },
+        apply: function (d, b) { return; /* Never overwrite a CRM opportunity with invoice fields. */ var n = this.make(b); if (!n) return; Object.keys(n).forEach(function (k) { if (k !== 'id' && k !== 'owner' && k !== 'created' && k !== 'stage') d[k] = n[k]; }); },
         add: function (d) { db().deals.push(d); },
         inUse: function () { return false; }
       },
@@ -495,7 +495,7 @@
       var out = { inbox: [], paid: [], runs: [], usedNames: {} }, ad = A[APP], c1 = false, c2 = false, c3 = false;
       try { var iv = rows.invoices && JSON.parse(rows.invoices.value); if (typeof iv === 'string') iv = JSON.parse(iv); (iv || []).forEach(function (x) { if (x && x.customer) out.usedNames[low(x.customer)] = 1; }); } catch (e) {}
       if (ad.cust) c1 = await pass(u.companyId, ad.cust, ad.view || custView, rows, ad.key || 'customers', false, inbox, out);
-      if (ad.inv) c2 = await pass(u.companyId, ad.inv, invView, rows, 'invoices', true, inbox, out);
+      if (ad.inv && APP !== 'crm') c2 = await pass(u.companyId, ad.inv, invView, rows, 'invoices', true, inbox, out); /* CRM invoices are read-only Books data via acacia-books-crm.js; never sync Deals as invoices. */
       c3 = queuePayments(ad, out); c3 = queueRuns(out) || c3;
       var keepExtra = ST.extra; ST.extra = APP === 'projects' ? keepExtra : ''; if (ad.afterRead) { try { c3 = ad.afterRead(rows) || c3; } catch (e) { console.warn('[acacia-bridge] accounts', e); } }
       if (out.inbox.length) {

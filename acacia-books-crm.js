@@ -69,7 +69,7 @@
       var label = /void|cancel|reject/.test(st) ? 'Void' : /pending/.test(st) ? 'Pending approval' : /draft/.test(st) ? 'Draft' : (bal <= 0.005 ? 'Paid' : (paid > 0.005 ? 'Partially paid' : 'Unpaid'));
       var items = itemsOf(b.items), br = b.branch || ''; if (!br) items.some(function (i) { var x = whBranch[low(i.wh)]; if (x) { br = x; return true; } return false; });
       var ct = find(b.customerId, b.customer || b.customerName);
-      var rec = { id: String(b.id), crmDealId: b.crmDealId || b.dealId || '', no: b.invoiceNumber || b.id, date: date, due: due, customer: b.customer || b.customerName || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(tot), paid: paid, bal: notRec ? 0 : bal, status: label, open: open, overdue: !!od, days: od ? daysBetween(due, tdy) : 0, rep: b.salesPerson || '', branch: br, cur: b.currency || 'KES', lpo: b.lpo || '', items: items };
+      var rec = { id: String(b.id), no: b.invoiceNumber || b.id, date: date, due: due, customer: b.customer || b.customerName || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(tot), paid: paid, bal: notRec ? 0 : bal, status: label, open: open, overdue: !!od, days: od ? daysBetween(due, tdy) : 0, rep: b.salesPerson || '', branch: br, cur: b.currency || 'KES', lpo: b.lpo || '', items: items };
       invById[rec.id] = rec; return rec;
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
@@ -90,7 +90,7 @@
 
     var orders = arr('orders').map(function (o) {
       var ct = find(o.customerId, o.customerName || o.customer), st = o.status || '';
-      return { id: String(o.id), crmDealId: o.crmDealId || o.dealId || '', no: o.number || o.orderNumber || o.id, date: iso(o.date), due: iso(o.dueDate), customer: o.customerName || o.customer || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(num(o.total)), status: o.converted ? 'Invoiced' : (st || 'Open'), quoteNo: o.sourceQuoteNumber || '', items: itemsOf(o.items) };
+      return { id: String(o.id), no: o.number || o.orderNumber || o.id, date: iso(o.date), due: iso(o.dueDate), customer: o.customerName || o.customer || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(num(o.total)), status: o.converted ? 'Invoiced' : (st || 'Open'), quoteNo: o.sourceQuoteNumber || '', items: itemsOf(o.items) };
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
     /* rep + branch per customer */
@@ -147,10 +147,10 @@
       if (vat > 0 && sub > 0) taxRate = r2(vat / sub * 100); else { var f = its.filter(function (i) { return i.taxRate != null; })[0]; taxRate = f ? f.taxRate : num((d.settings || {}).taxRate); }
       var vu = String(b.validity || b.validUntil || b.expiry || ''), valid = /^\d{4}-\d{2}-\d{2}/.test(vu) ? vu.slice(0, 10) : (num(vu) > 0 ? addDays(iso(b.date), num(vu)) : '');
       var s = low(b.status), status = /convert|accept|won|approved/.test(s) ? 'Accepted' : /declin|reject|lost/.test(s) ? 'Declined' : /expire/.test(s) ? 'Expired' : /sent/.test(s) ? 'Sent' : 'Draft';
-      var rec = { number: String(no), crmDealId: b.crmDealId || b.dealId || '', account: ct ? (ct.account || '') : '', contact: ct ? ct.id : '', customerName: ct ? cname(ct) : (b.customer || b.customerName || ''), date: iso(b.date) || today(), validUntil: valid, taxRate: taxRate, status: status, items: its, notes: b.notes || '', booksTotal: r2(num(b.total)) }, hh = h(rec);
+      var rec = { number: String(no), account: ct ? (ct.account || '') : '', contact: ct ? ct.id : '', customerName: ct ? cname(ct) : (b.customer || b.customerName || ''), date: iso(b.date) || today(), validUntil: valid, taxRate: taxRate, status: status, items: its, notes: b.notes || '', booksTotal: r2(num(b.total)) }, hh = h(rec);
       var q = d.quotes.filter(function (x) { return x.bk === key; })[0];
-      if (!q) { d.quotes.push(Object.assign({ id: 'qt_bk' + hx(key).slice(0, 8), deal: rec.crmDealId || '', crmDealId: rec.crmDealId || '', owner: ownerFor(ct ? rep[ct.id] : '') || (ct && ct.owner) || (user() || {}).name || '', terms: 'Payment due within 30 days of acceptance.', bk: key, _bkh: hh, source: 'Acacia Books' }, rec)); ch = true; }
-      else if (q._bkh !== hh) { var priorDeal = q.deal || q.crmDealId || ''; Object.assign(q, rec); q.deal = rec.crmDealId || priorDeal; q.crmDealId = rec.crmDealId || priorDeal; q._bkh = hh; ch = true; }
+      if (!q) { d.quotes.push(Object.assign({ id: 'qt_bk' + hx(key).slice(0, 8), deal: '', owner: ownerFor(ct ? rep[ct.id] : '') || (ct && ct.owner) || (user() || {}).name || '', terms: 'Payment due within 30 days of acceptance.', bk: key, _bkh: hh, source: 'Acacia Books' }, rec)); ch = true; }
+      else if (q._bkh !== hh) { Object.assign(q, rec); q._bkh = hh; ch = true; }
     });
     if (have) { var n0 = d.quotes.length; d.quotes = d.quotes.filter(function (q) { return !q.bk || keep[q.bk] || q.deal; }); if (d.quotes.length !== n0) ch = true; }
     return ch;

@@ -1,6 +1,6 @@
 /* Acacia CRM - works offline: the app files and the libraries it loads from CDNs are saved on first visit.
    Supabase (your data) is never cached here. Pages are fetched fresh when online and served from the saved copy when offline. */
-var V = 'acx-crm-v7';
+var V = 'acx-crm-v8';
 var LOCAL = ["./", "acacia-theme.js", "acacia-appearance.js", "style.css", "acacia-actions.js", "script.js", "acacia-crm-plus.js", "acacia-books-match.js", "acacia-bridge.js", "acacia-books-crm.js", "acacia-help.js", "acacia-sidebar.js", "acacia-brand.js", "acacia-dashboard.js", "acacia-settings.js", "acacia-automation.js", "acacia-signout.js", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-32.png"];
 var CDN = ["https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"];
 var CDN_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'cdn.tailwindcss.com', 'cdn.quilljs.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];

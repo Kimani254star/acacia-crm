@@ -480,7 +480,15 @@ const USERS_KEY = "acaciaCrmUsers";
 const SESSION_KEY = "acaciaCrmSession";
 const STORAGE_KEY = "acaciaCrmData";
 const uid = (p)=> p + "_" + Math.random().toString(36).slice(2,9);
-const todayISO = ()=> new Date().toISOString().slice(0,10);
+// All CRM business dates use the company's Kenya operating timezone, not UTC.
+window.acxLocalISO = window.acxLocalISO || function(date){
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone:"Africa/Nairobi", year:"numeric", month:"2-digit", day:"2-digit"
+  }).formatToParts(date || new Date());
+  const part = type => (parts.find(p => p.type === type) || {}).value || "";
+  return part("year") + "-" + part("month") + "-" + part("day");
+};
+const todayISO = ()=> window.acxLocalISO(new Date());
 const fmtDate = (iso)=> { if(!iso) return "—"; if(window.acxDate) return window.acxDate(iso); const d=new Date(iso+"T00:00:00"); return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}); };
 const fmtMoney = (n)=> window.acxMoney ? window.acxMoney(n) : "KSh " + Number(n||0).toLocaleString('en-KE');
 const daysBetween = (a,b)=> Math.round((new Date(b)-new Date(a))/86400000);
@@ -1874,7 +1882,7 @@ function renderQuotes(c){
 
 function openQuoteForm(){
   const days = DB.settings.quoteValidityDays || 30;
-  const valid = new Date(Date.now() + days*86400000).toISOString().slice(0,10);
+  const valid = window.acxLocalISO(new Date(Date.now() + days*86400000));
   const body = `<div class="formgrid">
     <div class="field"><label>Account</label><select id="q_account"><option value="">— None —</option>${DB.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></div>
     <div class="field"><label>Contact</label><select id="q_contact"><option value="">— None —</option>${DB.contacts.map(ct=>`<option value="${ct.id}">${esc(ct.first+" "+ct.last)}</option>`).join("")}</select></div>

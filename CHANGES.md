@@ -53,19 +53,3 @@ Only acacia-dashboard.js changed (plus the cache version in sw.js). Same data, s
 
 ## Home page fix (7 Dec 2026)
 index.html no longer loads the landing page from acacia-books.vercel.app (that Vercel deployment returned 404 DEPLOYMENT_NOT_FOUND and covered the whole CRM). The CRM's own built-in home page, with Log in and Create account, shows instead.
-
-## CRM reliability improvements (8 Dec 2026)
-- Kenya business dates now use the Africa/Nairobi timezone consistently across the CRM, Books-linked CRM data, and follow-up date calculations. This prevents date shifts caused by UTC conversion near midnight.
-- Sign-in screen now accurately describes cloud synchronisation and the local browser cache instead of claiming that all data is stored only in the browser.
-
-
-## Growth features (8 Dec 2026) — items 2–8, excluding Neon migration
-- Added Customer Portal workspace to prepare and track intended customer access. Invitations remain clearly marked pending secure portal setup; no public links or customer logins are issued because a server-side portal authentication/API is not part of this frontend package.
-- Added Sales Commissions: configurable salesperson percentage rates, commission calculations for Closed Won deals, paid/unpaid tracking, and CSV export.
-- Added Email Workspace: contact lookup, compose form, mail-app handoff via `mailto:`, and a local CRM activity log. Direct sending/delivery tracking requires an email provider/API connection.
-- Added Customer Support navigation page, linking to the existing support conversation panel and CRM follow-up activities. The support panel still depends on its configured ticket RPC service.
-- Added Growth Insights for won revenue by salesperson, lead sources, conversion and pipeline value by stage. Existing Analytics remains available.
-- Existing Settings > Automation rules, assignment and reminder engine retained; no replacement or duplicate automation engine added.
-- Added mobile layout refinements for the new pages (responsive forms, scrollable tables, touch-sized controls and compact KPI cards).
-- Updated the service-worker cache version and precache list for the new module.
-- No Neon migration was performed, as requested.

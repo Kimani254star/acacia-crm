@@ -16,7 +16,7 @@
   const opt = (list, cur) => list.map(o=>{ const [v,l] = Array.isArray(o)?o:[o,o]; return `<option value="${e(v)}" ${String(cur)===String(v)?"selected":""}>${e(l||"— Select —")}</option>`; }).join("");
   const money = (n,c) => { try{ return new Intl.NumberFormat("en-KE",{style:"currency",currency:c||"KES"}).format(Number(n||0)); }catch(_){ return (c||"KES")+" "+Number(n||0).toFixed(2); } };
   const termDays = t => (PAY_TERMS.find(p=>p[0]===t)||[0,0])[1];
-  const addDays = (iso,d) => { if(!iso) return ""; const x=new Date(iso+"T00:00:00"); x.setDate(x.getDate()+Number(d||0)); return window.acxLocalISO ? window.acxLocalISO(x) : [x.getFullYear(),String(x.getMonth()+1).padStart(2,"0"),String(x.getDate()).padStart(2,"0")].join("-"); };
+  const addDays = (iso,d) => { if(!iso) return ""; const x=new Date(iso); x.setDate(x.getDate()+Number(d||0)); return x.toISOString().slice(0,10); };
   const fullName = ct => ct ? [ct.salutation, ct.first, ct.last].filter(Boolean).join(" ") : "";
   const custDisplay = ct => ct ? (ct.companyName || fullName(ct)) : "";
 

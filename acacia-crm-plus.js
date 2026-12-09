@@ -29,7 +29,7 @@
     const a = new Date(aISO+"T00:00:00"), b = new Date(bISO+"T00:00:00");
     return Math.round((b-a)/86400000);
   }
-  function addDays(iso, n){ const d=new Date(iso+"T00:00:00"); d.setDate(d.getDate()+n); return window.acxLocalISO ? window.acxLocalISO(d) : [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"); }
+  function addDays(iso, n){ const d=new Date(iso+"T00:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
   function ensure(){ if(!DB) return; DB.notes = DB.notes||[]; DB.tags = DB.tags||{}; }
   const isOpenDeal = d => d.stage!=="Closed Won" && d.stage!=="Closed Lost";
   const canEdit = type => canManage(type);

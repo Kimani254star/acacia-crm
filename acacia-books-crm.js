@@ -17,10 +17,10 @@
   var num = function (v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
   var r2 = function (n) { return Math.round((Number(n) || 0) * 100) / 100; };
   var iso = function (v) { return String(v || '').slice(0, 10); };
-  var today = function () { return w.acxLocalISO ? w.acxLocalISO(new Date()) : new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date()); };
+  var today = function () { return new Date().toISOString().slice(0, 10); };
   var E = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
   var M = function (n) { return 'KSh ' + Math.round(Number(n) || 0).toLocaleString('en-KE'); };
-  function addDays(d, n) { if (!d) return ''; var x = new Date(iso(d) + 'T00:00:00'); if (isNaN(x)) return ''; x.setDate(x.getDate() + (Number(n) || 0)); return w.acxLocalISO ? w.acxLocalISO(x) : [x.getFullYear(), String(x.getMonth()+1).padStart(2,'0'), String(x.getDate()).padStart(2,'0')].join('-'); }
+  function addDays(d, n) { if (!d) return ''; var x = new Date(iso(d) + 'T00:00:00'); if (isNaN(x)) return ''; x.setDate(x.getDate() + (Number(n) || 0)); return x.toISOString().slice(0, 10); }
   function daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000); }
   function hx(s) { var o = '', k; for (k = 1; k <= 4; k++) { var x = 5381 * k, i; for (i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i) * k) | 0; o += ('00000000' + (x >>> 0).toString(16)).slice(-8); } return o; }
   function canon(v) { if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'; if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}'; return JSON.stringify(v); }

@@ -62,9 +62,9 @@
   function srcNote(kind) {
     var i = w.AcaciaBooksCRM && w.AcaciaBooksCRM.info ? w.AcaciaBooksCRM.info() : null; if (!i) return '';
     var n = kind === 'orders' ? i.orders : i.quotes, nm = kind === 'orders' ? 'sales orders' : 'quotations';
-    if (!i.read) return '<div class="sub" style="margin:6px 0;color:#92400e">Books has not been read yet (company ' + E(i.company || 'unknown') + '). Press Refresh from Books on Invoices &amp; Payments.</div>';
-    if (n < 0) return '<div class="sub" style="margin:6px 0;color:#991b1b">Books returned no ' + nm + ' key for company ' + E(i.company) + '. Either Books has not synced them to the cloud (open Books, save or sync) or the database read function does not return them.</div>';
-    return '<div class="sub" style="margin:6px 0">Books sync: ' + n + ' ' + nm + ' read for company ' + E(i.company) + '.</div>';
+    if (!i.read) return '<div class="sub" style="margin:6px 0;color:#92400e">Books has not been read yet (company ' + E(i.company || 'unknown') + '). Press Refresh from Books on Invoices &amp; Payments.' + REF + '</div>';
+    if (n < 0) return '<div class="sub" style="margin:6px 0;color:#991b1b">Books returned no ' + nm + ' key for company ' + E(i.company) + '. Either Books has not synced them to the cloud (open Books, save or sync) or the database read function does not return them.' + REF + '</div>';
+    return '<div class="sub" style="margin:6px 0">Books sync: ' + n + ' ' + nm + ' read for company ' + E(i.company) + '.' + REF + '</div>';
   }
   function waiting() { return '<div class="empty">Books has not been read yet. Open Invoices &amp; Payments or press Refresh from Books.</div>'; }
 
@@ -83,7 +83,26 @@
   var QH = ['Quotation', 'Date', 'Valid until', 'Status', 'Total', 'Deal'];
   function counts(list) { var c = { Draft: 0, Sent: 0, Accepted: 0, Rejected: 0, Expired: 0 }; list.forEach(function (q) { c[quoteStatus(q)] = (c[quoteStatus(q)] || 0) + 1; }); return c; }
 
+  function recent(list, n) { return list.slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).slice(0, n); }
+  function otherQuotes(l, matched) {
+    var have = {}; matched.forEach(function (q) { have[q.id] = 1; });
+    var rest = quotesOf().filter(function (q) { return !have[q.id] && !dealOfQuote(q); });
+    if (!rest.length) return '';
+    return '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Other Books quotations (' + rest.length + ') — link one to this lead</summary>' +
+      tbl(['Quotation', 'Customer', 'Date', 'Status', 'Total', ''], recent(rest, 15).map(function (q) { return '<tr><td>' + E(q.number) + '</td><td>' + E(q.customerName || '—') + '</td><td>' + E(q.date || '—') + '</td><td>' + pill(quoteStatus(q)) + '</td><td style="text-align:right">' + M(q.booksTotal) + '</td><td><button class="btn btn-sm" onclick="acxFlow.linkQ(\'' + E(l.id) + '\',\'' + E(q.number) + '\')">Link to lead</button></td></tr>'; }), '') + '</details>';
+  }
+  function otherOrders(dealId, mine) {
+    var D = docs(); if (!D) return ''; var have = {}; mine.forEach(function (o) { have[o.id] = 1; });
+    var rest = D.orders.filter(function (o) { return !have[o.id] && !dealForOrder(o) && orderStage(o) !== 'Cancelled'; });
+    if (!rest.length) return '';
+    return '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Other Books sales orders (' + rest.length + ') — link one to this deal</summary>' +
+      tbl(['Order', 'Customer', 'Date', 'Status', 'Value', ''], recent(rest, 15).map(function (o) { return '<tr><td>' + E(o.no) + '</td><td>' + E(o.customer || '—') + '</td><td>' + E(o.date || '—') + '</td><td>' + pill(orderStage(o)) + '</td><td style="text-align:right">' + M(o.total) + '</td><td><button class="btn btn-sm" onclick="acxFlow.linkO(\'' + E(dealId) + '\',\'' + E(o.id) + '\')">Link to deal</button></td></tr>'; }), '') + '</details>';
+  }
+  var REF = ' <button class="btn btn-sm" onclick="AcaciaBooksCRM.refresh()">Refresh from Books</button>';
+
   w.acxFlow = {
+    linkQ: function (leadId, no) { var d = db(); d.settings = d.settings || {}; d.settings.crmBooksDocumentLinks = d.settings.crmBooksDocumentLinks || {}; d.settings.crmBooksDocumentLinks['quotelead:' + no] = leadId; w.save(); w.renderView(); w.toast && w.toast('Quotation linked to lead.'); },
+    linkO: function (dealId, oid) { var d = db(); d.settings = d.settings || {}; d.settings.crmBooksDocumentLinks = d.settings.crmBooksDocumentLinks || {}; d.settings.crmBooksDocumentLinks['order:' + oid] = dealId; w.save(); w.renderView(); w.toast && w.toast('Sales order linked to deal.'); },
     toDeal: function (qid) {
       var d = db(), q = quotesOf().filter(function (x) { return String(x.id) === String(qid); })[0]; if (!q) return;
       if (quoteStatus(q) !== 'Accepted') { w.toast && w.toast('Only accepted quotations can be converted into deals.'); return; }
@@ -117,7 +136,7 @@
     try {
       var l = w.findLead(w.currentDetail.id); if (!l) return; var qs = quotesOfLead(l), cn = counts(qs);
       c.insertAdjacentHTML('beforeend', '<section class="panel" style="margin-top:14px"><h3>Quotations from Books</h3><div class="sub">Quotations for this lead are created and sent in Acacia Books; their status follows here. <button class="btn btn-sm" onclick="acxFlow.linkLead(\'' + E(l.id) + '\')">Link quotation</button></div>' + srcNote('quotes') +
-        strip(['Draft', 'Sent', 'Accepted', 'Rejected', 'Expired'].map(function (s) { return [s, String(cn[s] || 0)]; })) + tbl(QH.concat(['']), qs.map(function (q) { return quoteRow(q, 1); }), 'No Books quotation matches this lead yet (matched by name, company, email or phone).') + '</section>');
+        strip(['Draft', 'Sent', 'Accepted', 'Rejected', 'Expired'].map(function (s) { return [s, String(cn[s] || 0)]; })) + tbl(QH.concat(['']), qs.map(function (q) { return quoteRow(q, 1); }), 'No Books quotation matches this lead yet (matched by name, company, email or phone).') + otherQuotes(l, qs) + '</section>');
     } catch (e) { console.warn('[acacia-flow] lead', e); }
   };
 
@@ -146,7 +165,7 @@
       });
       var tot = ords.filter(function (o) { return orderStage(o) !== 'Cancelled'; }).reduce(function (s, o) { return s + num(o.total); }, 0);
       c.insertAdjacentHTML('beforeend', '<section class="panel" style="margin-top:14px"><h3>Sales orders</h3><div class="sub">' + orig + ' <button class="btn btn-sm" onclick="acxFlow.link(\'' + E(id) + '\')">Link quotation</button></div>' + srcNote('orders') + (D ? strip([['Orders', String(ords.length)], ['Order value', M(tot), 'excluding cancelled'], ['Invoices', String(invs.length)], ['Invoiced', M(invs.reduce(function (s, i) { return s + num(i.total); }, 0))]]) +
-        tbl(['Order', 'Date', 'From quotation', 'Status', 'Items', 'Value'], rows, 'No Books sales order for this deal yet. Create the order in Acacia Books from the accepted quotation.') : waiting()) + '</section>');
+        tbl(['Order', 'Date', 'From quotation', 'Status', 'Items', 'Value'], rows, 'No Books sales order for this deal yet. Create the order in Acacia Books from the accepted quotation.') + otherOrders(id, ords) : waiting()) + '</section>');
     } catch (e) { console.warn('[acacia-flow] deal', e); }
   };
 

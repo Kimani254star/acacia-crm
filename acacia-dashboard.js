@@ -186,9 +186,24 @@
     var pills = [['7', '7D'], ['30', '30D'], ['90', '90D'], ['365', '12M'], ['custom', 'Custom']].map(function (s) { return '<button class="' + (P.key === s[0] ? 'on' : '') + '" aria-pressed="' + (P.key === s[0]) + '" onclick="dxP(\'' + s[0] + '\')">' + s[1] + '</button>'; }).join('');
     var cust = P.key === 'custom' ? '<div class="dz-cust"><input type="date" id="dxFrom" aria-label="From date" value="' + P.from + '" onchange="dxC()"><span>to</span><input type="date" id="dxTo" aria-label="To date" value="' + P.to + '" onchange="dxC()"></div>' : '';
     var canDeal = true; try { canDeal = canManage('deals'); } catch (e) {}
+    var overdue = acts.filter(function (a) { return !a.done && a.due && a.due < T; }).length;
+    var snapshot = card('Business snapshot', 'A quick view of your sales activity', ['analytics', 'View analytics'],
+      '<div class="dz-snapgrid">' +
+      '<div><small>Open pipeline</small><b>' + fullc(sum(openD)) + '</b></div>' +
+      '<div><small>Expected revenue</small><b>' + fullc(exp) + '</b></div>' +
+      '<div><small>Revenue won this period</small><b>' + fullc(wTot) + '</b></div>' +
+      '<div><small>Lead conversion</small><b>' + rate + '%</b></div>' +
+      '<div><small>Overdue activities</small><b class="' + (overdue ? 'dz-alertval' : '') + '">' + overdue + '</b></div>' +
+      '<div><small>Open deals</small><b>' + openD.length + '</b></div></div>', 'dz-snapshot');
+    var quick = card('Quick actions', 'Create or review records', null,
+      '<div class="dz-quick">' +
+      '<button class="dz-btn lime" onclick="openDealForm()"><i class="fa-solid fa-plus"></i> New deal</button>' +
+      '<button class="dz-btn" onclick="goTo(\'leads\')"><i class="fa-solid fa-user-plus"></i> Add / view leads</button>' +
+      '<button class="dz-btn" onclick="goTo(\'tasks\')"><i class="fa-solid fa-list-check"></i> Tasks</button>' +
+      '<button class="dz-btn" onclick="goTo(\'reports\')"><i class="fa-solid fa-chart-column"></i> Reports</button></div>', 'dz-quickcard');
     c.innerHTML = '<div class="dz"><div class="dz-head"><div class="dz-hl"><div class="dz-eye"><i></i>' + E(dstr) + ' · ' + openD.length + ' live deals</div><h1>' + greet + ', <em>' + E(first) + '</em></h1><p>Here\'s how the ' + E(co) + ' pipeline is moving ' + label + '.</p></div>' +
       '<div class="dz-hr"><div class="dz-range" role="group" aria-label="Period">' + pills + '</div><button class="dz-btn" onclick="exportCSV(\'deals\')"><i class="fa-solid fa-download"></i> Export</button>' + (canDeal ? '<button class="dz-btn lime" onclick="openDealForm()"><i class="fa-solid fa-plus"></i> New deal</button>' : '') + '</div></div>' + cust + kpis +
-      '<div class="dz-g a">' + rev + stages + '</div><div class="dz-g b">' + ra + fl + da + '</div><div class="dz-g c">' + sp + ai + '</div></div>';
+      '<div class="dz-g a">' + rev + stages + '</div><div class="dz-g b">' + ra + fl + da + '</div><div class="dz-g c">' + sp + ai + '</div><div class="dz-g d">' + snapshot + quick + '</div></div>';
   }
 
   window.dxP = function (k) { P.key = k; if (k !== 'custom') { P.from = P.to = ''; } renderView(); };

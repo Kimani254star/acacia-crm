@@ -18,6 +18,9 @@
   function short(n) { n = num(n); var cu = window.acxCur ? window.acxCur() : 'KES'; if (n >= 1e6) return cu + ' ' + (Math.round(n / 1e5) / 10) + 'M'; if (n >= 1e3) return cu + ' ' + Math.round(n / 1e3) + 'K'; return cu + ' ' + Math.round(n); }
   function open(d) { return !String(d.stage || '').startsWith('Closed'); }
   function won(d) { return d.stage === 'Closed Won'; }
+  /* Revenue comes from Books (invoices less credit notes) once Books has been read; before that it falls back to Closed Won deals. */
+  function booksRev() { try { return (window.AcaciaBooksCRM && window.AcaciaBooksCRM.revenue) ? window.AcaciaBooksCRM.revenue() : null; } catch (e) { return null; } }
+  function asWon(r) { return { id: r.id, name: r.no, stage: 'Closed Won', closing: r.date, created: r.date, amount: r.amount, probability: 100, owner: r.owner || 'Unassigned', books: true }; }
   function pct(cur, prev) { if (!prev) return cur ? 100 : null; return Math.round((cur - prev) / prev * 100); }
 
   /* ---------- period (7D / 30D / 90D / 12M / custom) ---------- */
@@ -110,9 +113,12 @@
     var R = range(), T = todayS();
     var deals = sc(DB.deals), leads = sc(DB.leads), acts = sc(DB.activities);
     var openD = deals.filter(open), wonD = deals.filter(won);
+    var BR = booksRev(), revD = BR ? BR.records.map(asWon) : wonD, fromBooks = !!BR;
     var sum = function (a) { return a.reduce(function (s, d) { return s + num(d.amount); }, 0); };
     var wt = function (d) { return num(d.amount) * num(d.probability) / 100; };
     var wIn = wonD.filter(function (d) { return inR(d.closing, R.s, R.e); }), wPrev = wonD.filter(function (d) { return inR(d.closing, R.ps, R.pe); });
+    var rIn = revD.filter(function (d) { return inR(d.closing, R.s, R.e); }), rPrev = revD.filter(function (d) { return inR(d.closing, R.ps, R.pe); });
+    var collIn = BR ? BR.collected.filter(function (p) { return inR(p.date, R.s, R.e); }).reduce(function (s, p) { return s + num(p.amount); }, 0) : 0;
     var lIn = leads.filter(function (l) { return inR(l.created, R.s, R.e); }).length, lPrev = leads.filter(function (l) { return inR(l.created, R.ps, R.pe); }).length;
     var oIn = openD.filter(function (d) { return inR(d.created, R.s, R.e); }), oPrev = openD.filter(function (d) { return inR(d.created, R.ps, R.pe); });
     var exp = openD.reduce(function (s, d) { return s + wt(d); }, 0);
@@ -130,12 +136,12 @@
     };
     var kpis = '<div class="dz-kpis">' +
       kpi({ lime: 1, icon: 'sack-dollar', label: 'Open pipeline', go: 'pipeline', value: money(sum(openD)), chip: chip(sum(oIn), sum(oPrev)), sub: openD.length + ' open deals', spark: spark(openD, function (d) { return d.created; }, function (d) { return num(d.amount); }, R, '#111') }) +
-      kpi({ icon: 'trophy', label: 'Deals won', go: 'deals', value: String(wIn.length), chip: chip(wIn.length, wPrev.length), sub: money(sum(wIn)) + ' closed', spark: spark(wonD, function (d) { return d.closing; }, function () { return 1; }, R, '#2e9e47') }) +
+      kpi({ icon: 'trophy', label: 'Deals won', go: 'deals', value: String(wIn.length), chip: chip(wIn.length, wPrev.length), sub: money(sum(rIn)) + (fromBooks ? ' invoiced in Books' : ' closed'), spark: spark(wonD, function (d) { return d.closing; }, function () { return 1; }, R, '#2e9e47') }) +
       kpi({ icon: 'user-plus', label: 'New leads', go: 'leads', value: lIn.toLocaleString('en-KE'), chip: chip(lIn, lPrev), sub: leads.length + ' in total', spark: spark(leads, function (l) { return l.created; }, function () { return 1; }, R, '#2f80ed') }) +
       kpi({ icon: 'chart-line', label: 'Expected revenue', go: 'forecast', value: money(exp), chip: chip(eIn, ePrev), sub: 'weighted by probability', spark: spark(openD, function (d) { return d.created; }, wt, R, '#8e44ad') }) + '</div>';
 
-    var wTot = sum(wIn), wPT = sum(wPrev);
-    var rev = card('Revenue won', '<b class="dz-big">' + money(wTot) + '</b> ' + chip(wTot, wPT) + ' <span class="dz-key"><i class="cur"></i>This period <i class="prev"></i>Previous</span>', ['analytics', 'Open analytics'], revChart(deals, R), 'rev');
+    var wTot = sum(rIn), wPT = sum(rPrev);
+    var rev = card('Revenue won', '<b class="dz-big">' + money(wTot) + '</b> ' + chip(wTot, wPT) + (fromBooks ? ' <small class="dz-src">Books invoices less credit notes · collected ' + money(collIn) + '</small>' : '') + ' <span class="dz-key"><i class="cur"></i>This period <i class="prev"></i>Previous</span>', ['analytics', 'Open analytics'], revChart(revD, R), 'rev');
 
     var conv = leads.filter(function (l) { return l.status === 'Converted'; }).length, rate = leads.length ? Math.round(conv / leads.length * 100) : 0;
     var qualD = openD.filter(function (d) { return G.p.indexOf(d.stage) < 0 && G.n.indexOf(d.stage) < 0; });
@@ -171,13 +177,13 @@
       return '<div class="dz-row" ' + rb('goTo(\'deal-detail\',{type:\'deal\',id:\'' + E(x.d.id) + '\'})') + '><div class="dz-rm"><b>' + E(x.d.name) + '</b><small>' + x.why + '</small></div><div class="dz-rr"><b>' + fullc(x.d.amount) + '</b>' + stagePill(x.d.stage) + '</div></div>';
     }).join('') : '<div class="dz-empty">No open deals need attention.</div>');
 
-    var people = owners(deals, leads).map(function (o) {
-      var a = sum(wonD.filter(function (d) { return d.owner === o && inR(d.closing, R.s, R.e); }));
-      var b = sum(wonD.filter(function (d) { return d.owner === o && inR(d.closing, R.ps, R.pe); }));
+    var people = owners(deals.concat(revD), leads).map(function (o) {
+      var a = sum(revD.filter(function (d) { return d.owner === o && inR(d.closing, R.s, R.e); }));
+      var b = sum(revD.filter(function (d) { return d.owner === o && inR(d.closing, R.ps, R.pe); }));
       return { o: o, a: a, p: pct(a, b), b: b };
     }).sort(function (x, y) { return y.a - x.a; }).slice(0, 4);
     var pmax = Math.max.apply(null, people.map(function (p) { return p.a; }).concat([1]));
-    var sp = card('Salesperson performance', 'Revenue won in this period', ['reports', 'View reports'], people.length ? people.map(function (p) {
+    var sp = card('Salesperson performance', (fromBooks ? 'Books revenue in this period' : 'Revenue won in this period'), ['reports', 'View reports'], people.length ? people.map(function (p) {
       return '<div class="dz-row"><span class="dz-av">' + E(initials(p.o)) + '</span><div class="dz-rm"><b>' + E(p.o) + '</b><div class="dz-bar sm"><i style="width:' + Math.round(p.a / pmax * 100) + '%"></i></div></div><div class="dz-rr"><b>' + fullc(p.a) + '</b>' + chip(p.a, p.b) + '</div></div>';
     }).join('') : '<div class="dz-empty">Add deals with owners to see the team leaderboard.</div>');
 
@@ -210,7 +216,7 @@
     if (/overdue|late|missed/.test(q)) { var o = acts.filter(function (a) { return !a.done && a.due && a.due < T; }); return 'You have <b>' + o.length + '</b> overdue activities.<br>' + list(o.slice(0, 6).map(function (a) { return E(a.title) + ' (' + E(a.owner || '') + ', ' + when(a.due) + ')'; })); }
     if (/attention|risk|stuck|stale|close soon|closing/.test(q)) { var r = openD.filter(function (d) { return d.closing && d.closing <= iso(new Date(Date.now() + 14 * 864e5)); }).sort(function (a, b) { return num(b.amount) - num(a.amount); }); return r.length + ' open deals are past or within 14 days of their closing date:<br>' + list(r.slice(0, 6).map(function (d) { return E(d.name) + ' — ' + short(d.amount) + ' (' + E(d.stage) + ', ' + when(d.closing) + ')'; })); }
     if (/top|biggest|largest|best deal/.test(q)) { return 'Largest open deals:<br>' + list(openD.slice().sort(function (a, b) { return num(b.amount) - num(a.amount); }).slice(0, 5).map(function (d) { return E(d.name) + ' — ' + short(d.amount) + ' (' + E(d.stage) + ', ' + num(d.probability) + '%)'; })); }
-    if (/who|sales ?person|leader|perform|rep\b|team/.test(q)) { var m = {}; wonD.forEach(function (d) { m[d.owner || 'Unassigned'] = (m[d.owner || 'Unassigned'] || 0) + num(d.amount); }); var e = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }); return e.length ? 'Closed-won revenue by person:<br>' + list(e.slice(0, 5).map(function (k) { return E(k) + ' — ' + short(m[k]); })) : 'No won deals recorded yet.'; }
+    if (/who|sales ?person|leader|perform|rep\b|team/.test(q)) { var m = {}; ((booksRev() || { records: wonD.map(function (d) { return { owner: d.owner, amount: d.amount }; }) }).records).forEach(function (d) { m[d.owner || 'Unassigned'] = (m[d.owner || 'Unassigned'] || 0) + num(d.amount); }); var e = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }); return e.length ? 'Revenue by person:<br>' + list(e.slice(0, 5).map(function (k) { return E(k) + ' — ' + short(m[k]); })) : 'No won deals recorded yet.'; }
     if (/forecast|expected|pipeline|revenue/.test(q)) { var ex = openD.reduce(function (s, d) { return s + num(d.amount) * num(d.probability) / 100; }, 0), pv = openD.reduce(function (s, d) { return s + num(d.amount); }, 0); return 'Open pipeline is <b>' + short(pv) + '</b> across ' + openD.length + ' deals; probability-weighted expected revenue is <b>' + short(ex) + '</b>.'; }
     if (/convert|conversion|win rate/.test(q)) { var cv = leads.filter(function (l) { return l.status === 'Converted'; }).length, cl = wonD.length + deals.filter(function (d) { return d.stage === 'Closed Lost'; }).length; return 'Lead conversion: <b>' + (leads.length ? Math.round(cv / leads.length * 100) : 0) + '%</b> (' + cv + ' of ' + leads.length + '). Deal win rate: <b>' + (cl ? Math.round(wonD.length / cl * 100) : 0) + '%</b> of closed deals.'; }
     if (/lead/.test(q)) { var nw = leads.filter(function (l) { return l.status === 'New'; }); return 'You have <b>' + leads.length + '</b> leads, <b>' + nw.length + '</b> still marked New. Hottest by score:<br>' + list(leads.slice().sort(function (a, b) { return num(b.score) - num(a.score); }).slice(0, 4).map(function (l) { return E(l.name) + (l.company ? ' — ' + E(l.company) : '') + ' (score ' + num(l.score) + ')'; })); }
@@ -275,6 +281,7 @@
     '.dz-rank{width:26px;height:26px;border-radius:8px;background:var(--dz-chip);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}.dz-forecast-value{font-size:clamp(23px,2.5vw,32px);font-weight:750;letter-spacing:-.04em;margin:18px 0 6px}.dz-card.dz-forecast p{font-size:12px;color:var(--dz-mut);margin:0 0 18px}.dz-card.dz-forecast>small{display:block;margin-top:9px;color:var(--dz-mut);font-size:11px}.dz-tip{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#effbdc,#f8fff0);border-color:#e4f5d2}.dz-tip h3{margin:0 0 6px;font-size:16px}.dz-tip p{font-size:12px;line-height:1.5;color:#5e6b55;margin:0}.dz-tip .dz-btn{margin-left:auto;flex:none}.dz-quick .dz-qa-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.dz-qa-grid button{border:1px solid var(--dz-bd);border-radius:14px;background:var(--dz-chip);padding:13px 8px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--dz-ink);font-weight:600;font-size:12px}.dz-qa-grid button i{font-size:18px;color:#4e9a18}.dz-qa-grid button:hover{border-color:#9edb35;transform:translateY(-1px)}' +
     '.dz-card{padding:20px 22px}.dz-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}.dz-ch h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}.dz-ch p{margin:5px 0 0;font-size:12.5px;color:var(--dz-mut);display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
     '.dz-big{font-size:22px;font-weight:700;letter-spacing:-.03em;color:var(--dz-ink)}.dz-big .dz-cu{font-size:.55em}' +
+    '.dz-src{display:block;margin-top:4px;font-size:12px;opacity:.7;font-weight:400}' +
     '.dz-key{display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-left:6px}.dz-key i{width:14px;height:3px;border-radius:2px;background:var(--dz-ink);display:inline-block;margin-left:8px}.dz-key i:first-child{margin-left:0}.dz-key i.prev{background:repeating-linear-gradient(90deg,#b9bcb3 0 4px,transparent 4px 8px)}' +
     '.dz-chart{width:100%;height:auto;display:block}.dz-gl{stroke:var(--dz-bd)}.dz-ax{font-size:10.5px;fill:var(--dz-mut);font-family:Inter,system-ui,sans-serif}.dz-cur{stroke:var(--dz-ink)}.dz-prev{stroke:#b9bcb3}.dz-dot{stroke:var(--dz-ink)}' +
     '.dz-card.dark{background:#111413;border-color:#111413;color:#f4f5ef}.dz-card.dark .dz-ch p{color:#9da398}.dz-card.dark .dz-go{background:rgba(255,255,255,.12);color:#fff}' +

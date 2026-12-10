@@ -324,6 +324,15 @@
   /* ---------- public api ---------- */
   w.AcaciaBooksCRM = {
     refresh: function () { ST.msg = 'Refreshing…'; sync(true); },
+    /* Revenue read from Books for the dashboard / targets: invoices issued (not draft/void/pending) less credit notes, plus payments collected. null until Books has been read. */
+    revenue: function () {
+      if (!BK) return null;
+      var skip = /^(Draft|Void|Pending approval)$/, rec = [], col = [];
+      BK.invoices.filter(mine).forEach(function (i) { if (skip.test(i.status)) return; rec.push({ id: 'bk-inv-' + i.id, no: i.no, date: i.date, closing: i.date, amount: i.total, owner: i.rep || '', customer: i.customer, kind: 'invoice' }); });
+      BK.credits.filter(mine).forEach(function (c) { if (!c.total) return; rec.push({ id: 'bk-cn-' + c.id, no: c.no, date: c.date, closing: c.date, amount: -c.total, owner: c.rep || '', customer: c.customer, kind: 'credit' }); });
+      BK.payments.filter(mine).forEach(function (p) { col.push({ date: p.date, amount: p.amount, owner: p.rep || '' }); });
+      return { records: rec, collected: col, at: ST.at };
+    },
     sync: sync, status: function () { return ST; },
     set: function (k, v) { L[k] = v; if (k === 'tab') { L.status = ''; } renderView(); },
     task: function (ix) {

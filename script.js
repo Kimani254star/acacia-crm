@@ -2075,12 +2075,13 @@ function quoteToDeal(id, silent){
 function renderTargets(c){
   const target = Number(DB.settings.monthlyTarget||0);
   const month = todayISO().slice(0,7);
-  const wonThisMonth = DB.deals.filter(d=>d.stage==="Closed Won" && (d.closing||"").slice(0,7)===month);
+  const _bkr = (window.AcaciaBooksCRM && window.AcaciaBooksCRM.revenue) ? window.AcaciaBooksCRM.revenue() : null;
+  const wonThisMonth = _bkr ? _bkr.records.filter(r=>(r.date||"").slice(0,7)===month) : DB.deals.filter(d=>d.stage==="Closed Won" && (d.closing||"").slice(0,7)===month);
   const won = wonThisMonth.reduce((s,d)=>s+Number(d.amount||0),0);
   const openWeighted = DB.deals.filter(d=>!d.stage.startsWith("Closed")).reduce((s,d)=>s+Number(d.amount||0)*Number(d.probability||0)/100,0);
   const pct = target ? Math.min(100, Math.round(won/target*100)) : 0;
   const byOwner = {};
-  DB.deals.filter(d=>d.stage==="Closed Won").forEach(d=>{ byOwner[d.owner||"Unassigned"] = (byOwner[d.owner||"Unassigned"]||0) + Number(d.amount||0); });
+  (_bkr ? _bkr.records : DB.deals.filter(d=>d.stage==="Closed Won")).forEach(d=>{ byOwner[d.owner||"Unassigned"] = (byOwner[d.owner||"Unassigned"]||0) + Number(d.amount||0); });
   c.innerHTML = `
     <div class="pageheader">
       <div><h1>Sales Targets</h1><div class="sub">Progress against your monthly revenue goal.</div></div>
@@ -2088,7 +2089,7 @@ function renderTargets(c){
     </div>
     <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
       ${kpi("Monthly target", target?fmtMoney(target):"Not set")}
-      ${kpi("Closed won this month", fmtMoney(won))}
+      ${kpi(_bkr?"Revenue this month (Books)":"Closed won this month", fmtMoney(won))}
       ${kpi("Gap to target", target?fmtMoney(Math.max(0,target-won)):"—")}
       ${kpi("Weighted pipeline", fmtMoney(Math.round(openWeighted)))}
     </div>
@@ -2100,7 +2101,7 @@ function renderTargets(c){
       </div>
     </div>
     <div class="panel">
-      <h3>Closed won by owner</h3>
+      <h3>${_bkr?"Books revenue by salesperson":"Closed won by owner"}</h3>
       ${Object.keys(byOwner).length ? Object.entries(byOwner).sort((a,b)=>b[1]-a[1]).map(([o,v])=>`
         <div class="listrow"><div class="main"><div class="title">${esc(o)}</div></div><div style="font-weight:700;">${fmtMoney(v)}</div></div>`).join("")
       : `<div class="empty">No won deals yet.</div>`}

@@ -181,6 +181,9 @@
       try { res = await w.AcaciaCloud.rpc('acx_crm_books_read', { p_company: u.companyId, p_keys: KEYS.concat(['orgInfo_' + u.companyId]), p_known: force === true ? {} : KNOWN }); }
       catch (e) { if (e && (e.status === 404 || e.code === 'missing')) { res = await w.AcaciaCloud.rpc('acx_books_read', { p_company: u.companyId, p_keys: KEYS }); } else throw e; }
       var got = 0; (res || []).forEach(function (r) { RAW[r.key] = r; KNOWN[r.key] = r.updated_at; got++; });
+      /* The read function may only return some keys: ask the plain reader for any of quotes / orders it left out */
+      var miss = ['quotes', 'orders'].filter(function (k) { return !RAW[k]; });
+      if (miss.length) { try { var r2 = await w.AcaciaCloud.rpc('acx_books_read', { p_company: u.companyId, p_keys: miss }); (r2 || []).forEach(function (r) { if (r && r.key) { RAW[r.key] = r; KNOWN[r.key] = r.updated_at; got++; } }); } catch (e2) { console.warn('[acacia-books-crm] quotes/orders fallback', e2); } }
       /* Books keeps stock per warehouse (inventory_<warehouse>): join them into the one list this module reads */
       (function () { var all = [], any = false, last = null; Object.keys(RAW).forEach(function (k) { if (k.indexOf('inventory_') !== 0) return; var v = parseRow(k); if (Array.isArray(v)) { any = true; v.forEach(function (x) { if (x && typeof x === 'object') { if (!x.warehouse) x.warehouse = k.slice(10); all.push(x); } }); if (!last || String(RAW[k].updated_at) > String(last)) last = RAW[k].updated_at; } }); if (any) RAW.inventory = { key: 'inventory', value: JSON.stringify(all), updated_at: last }; })();
       if (got || !BK || force === true) {
@@ -336,6 +339,7 @@
       return { records: rec, collected: col, at: ST.at };
     },
     sync: sync, status: function () { return ST; },
+    info: function () { return { company: (user() || {}).companyId || '', quotes: RAW.quotes ? arr('quotes').length : -1, orders: RAW.orders ? arr('orders').length : -1, invoices: RAW.invoices ? arr('invoices').length : -1, read: !!BK }; },
     set: function (k, v) { L[k] = v; if (k === 'tab') { L.status = ''; } renderView(); },
     task: function (ix) {
       var g = (w.AcaciaBooksCRM._groups || [])[ix]; if (!g) return; var title = 'Follow up overdue invoices — ' + g.name + ' (' + M(g.amt) + ')', d = db();

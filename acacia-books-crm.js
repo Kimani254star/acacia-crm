@@ -69,7 +69,7 @@
       var label = /void|cancel|reject/.test(st) ? 'Void' : /pending/.test(st) ? 'Pending approval' : /draft/.test(st) ? 'Draft' : (bal <= 0.005 ? 'Paid' : (paid > 0.005 ? 'Partially paid' : 'Unpaid'));
       var items = itemsOf(b.items), br = b.branch || ''; if (!br) items.some(function (i) { var x = whBranch[low(i.wh)]; if (x) { br = x; return true; } return false; });
       var ct = find(b.customerId, b.customer || b.customerName);
-      var rec = { id: String(b.id), no: b.invoiceNumber || b.id, date: date, due: due, customer: b.customer || b.customerName || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(tot), paid: paid, bal: notRec ? 0 : bal, status: label, open: open, overdue: !!od, days: od ? daysBetween(due, tdy) : 0, rep: b.salesPerson || '', branch: br, cur: b.currency || 'KES', lpo: b.lpo || '', items: items };
+      var rec = { id: String(b.id), no: b.invoiceNumber || b.id, date: date, due: due, customer: b.customer || b.customerName || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(tot), paid: paid, bal: notRec ? 0 : bal, status: label, open: open, overdue: !!od, days: od ? daysBetween(due, tdy) : 0, rep: b.salesPerson || '', branch: br, cur: b.currency || 'KES', lpo: b.lpo || '', orderId: String(b.sourceOrderId || ''), items: items };
       invById[rec.id] = rec; return rec;
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
@@ -90,7 +90,7 @@
 
     var orders = arr('orders').map(function (o) {
       var ct = find(o.customerId, o.customerName || o.customer), st = o.status || '';
-      return { id: String(o.id), no: o.number || o.orderNumber || o.id, date: iso(o.date), due: iso(o.dueDate), customer: o.customerName || o.customer || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(num(o.total)), status: o.converted ? 'Invoiced' : (st || 'Open'), quoteNo: o.sourceQuoteNumber || '', items: itemsOf(o.items) };
+      return { id: String(o.id), no: o.number || o.orderNumber || o.id, date: iso(o.date), due: iso(o.dueDate), customer: o.customerName || o.customer || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(num(o.total)), status: o.converted ? 'Invoiced' : (st || 'Open'), rawStatus: st, converted: !!o.converted, quoteNo: o.sourceQuoteNumber || '', items: itemsOf(o.items) };
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
     /* rep + branch per customer */
@@ -325,6 +325,8 @@
   w.AcaciaBooksCRM = {
     refresh: function () { ST.msg = 'Refreshing…'; sync(true); },
     /* Revenue read from Books for the dashboard / targets: invoices issued (not draft/void/pending) less credit notes, plus payments collected. null until Books has been read. */
+    /* Books documents (invoices, orders, payments, credit notes) for the flow panels, limited to what this user may see. */
+    docs: function () { if (!BK) return null; return { invoices: BK.invoices.filter(mine), orders: BK.orders.filter(mine), payments: BK.payments.filter(mine), credits: BK.credits.filter(mine) }; },
     revenue: function () {
       if (!BK) return null;
       var skip = /^(Draft|Void|Pending approval)$/, rec = [], col = [];

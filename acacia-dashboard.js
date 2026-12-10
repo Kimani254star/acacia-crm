@@ -181,29 +181,22 @@
       return '<div class="dz-row"><span class="dz-av">' + E(initials(p.o)) + '</span><div class="dz-rm"><b>' + E(p.o) + '</b><div class="dz-bar sm"><i style="width:' + Math.round(p.a / pmax * 100) + '%"></i></div></div><div class="dz-rr"><b>' + fullc(p.a) + '</b>' + chip(p.a, p.b) + '</div></div>';
     }).join('') : '<div class="dz-empty">Add deals with owners to see the team leaderboard.</div>');
 
+    var topDeals = openD.slice().sort(function (a, b) { return num(b.amount) - num(a.amount); }).slice(0, 4);
+    var td = card('Top deals', 'Largest opportunities in your pipeline', ['deals', 'View all'], topDeals.length ? topDeals.map(function (d, i) {
+      return '<div class="dz-row"><span class="dz-rank">' + (i + 1) + '</span><div class="dz-rm"><b>' + E(d.name) + '</b><small>' + E(d.stage || 'Open deal') + ' · ' + num(d.probability) + '% probability</small></div><div class="dz-rr"><b>' + fullc(d.amount) + '</b></div></div>';
+    }).join('') : '<div class="dz-empty">Add deals to see your top opportunities.</div>');
+    var forecastCard = card('Revenue forecast', 'Probability-weighted open pipeline', '<span class="dz-tag">Live CRM data</span>', '<div class="dz-forecast-value">' + money(exp) + '</div><p>Estimated revenue across ' + openD.length + ' open deals</p><div class="dz-bar"><i style="width:' + (openD.length ? Math.max(4, Math.min(100, Math.round(openD.reduce(function (s, d) { return s + num(d.probability); }, 0) / openD.length))) : 0) + '%"></i></div><small>Weighted by each deal’s probability</small>', 'forecast');
+    var tip = '<section class="dz-card dz-tip"><span class="dz-bot"><i class="fa-solid fa-lightbulb"></i></span><div><h3>Sales growth tip</h3><p>Keep your pipeline healthy by scheduling follow-ups for new leads and reviewing deals closing soon.</p></div><button class="dz-btn lime" onclick="goTo(\'tasks\')">Review tasks <i class="fa-solid fa-arrow-right"></i></button></section>';
+    var quick = '<section class="dz-card dz-quick"><div class="dz-ch"><h3>Quick Actions</h3><p>Jump straight into your work</p></div><div class="dz-qa-grid"><button onclick="openDealForm()"><i class="fa-solid fa-handshake"></i><span>New Deal</span></button><button onclick="goTo(\'leads\')"><i class="fa-solid fa-user-plus"></i><span>View Leads</span></button><button onclick="goTo(\'tasks\')"><i class="fa-solid fa-list-check"></i><span>New Task</span></button><button onclick="goTo(\'reports\')"><i class="fa-solid fa-chart-column"></i><span>Reports</span></button></div></section>';
+
     var ai = '<section class="dz-card dz-ai"><span class="dz-bot"><i class="fa-solid fa-wand-magic-sparkles"></i></span><div><h3>Acacia AI sales assistant</h3><p>Ask about overdue follow-ups, deals at risk, top deals or who is leading. Answers come from your own CRM data.</p></div><button class="dz-btn lime" onclick="dxAI()">Ask Acacia AI</button></section>';
 
     var pills = [['7', '7D'], ['30', '30D'], ['90', '90D'], ['365', '12M'], ['custom', 'Custom']].map(function (s) { return '<button class="' + (P.key === s[0] ? 'on' : '') + '" aria-pressed="' + (P.key === s[0]) + '" onclick="dxP(\'' + s[0] + '\')">' + s[1] + '</button>'; }).join('');
     var cust = P.key === 'custom' ? '<div class="dz-cust"><input type="date" id="dxFrom" aria-label="From date" value="' + P.from + '" onchange="dxC()"><span>to</span><input type="date" id="dxTo" aria-label="To date" value="' + P.to + '" onchange="dxC()"></div>' : '';
     var canDeal = true; try { canDeal = canManage('deals'); } catch (e) {}
-    var overdue = acts.filter(function (a) { return !a.done && a.due && a.due < T; }).length;
-    var snapshot = card('Business snapshot', 'A quick view of your sales activity', ['analytics', 'View analytics'],
-      '<div class="dz-snapgrid">' +
-      '<div><small>Open pipeline</small><b>' + fullc(sum(openD)) + '</b></div>' +
-      '<div><small>Expected revenue</small><b>' + fullc(exp) + '</b></div>' +
-      '<div><small>Revenue won this period</small><b>' + fullc(wTot) + '</b></div>' +
-      '<div><small>Lead conversion</small><b>' + rate + '%</b></div>' +
-      '<div><small>Overdue activities</small><b class="' + (overdue ? 'dz-alertval' : '') + '">' + overdue + '</b></div>' +
-      '<div><small>Open deals</small><b>' + openD.length + '</b></div></div>', 'dz-snapshot');
-    var quick = card('Quick actions', 'Create or review records', null,
-      '<div class="dz-quick">' +
-      '<button class="dz-btn lime" onclick="openDealForm()"><i class="fa-solid fa-plus"></i> New deal</button>' +
-      '<button class="dz-btn" onclick="goTo(\'leads\')"><i class="fa-solid fa-user-plus"></i> Add / view leads</button>' +
-      '<button class="dz-btn" onclick="goTo(\'tasks\')"><i class="fa-solid fa-list-check"></i> Tasks</button>' +
-      '<button class="dz-btn" onclick="goTo(\'reports\')"><i class="fa-solid fa-chart-column"></i> Reports</button></div>', 'dz-quickcard');
     c.innerHTML = '<div class="dz"><div class="dz-head"><div class="dz-hl"><div class="dz-eye"><i></i>' + E(dstr) + ' · ' + openD.length + ' live deals</div><h1>' + greet + ', <em>' + E(first) + '</em></h1><p>Here\'s how the ' + E(co) + ' pipeline is moving ' + label + '.</p></div>' +
       '<div class="dz-hr"><div class="dz-range" role="group" aria-label="Period">' + pills + '</div><button class="dz-btn" onclick="exportCSV(\'deals\')"><i class="fa-solid fa-download"></i> Export</button>' + (canDeal ? '<button class="dz-btn lime" onclick="openDealForm()"><i class="fa-solid fa-plus"></i> New deal</button>' : '') + '</div></div>' + cust + kpis +
-      '<div class="dz-g a">' + rev + stages + '</div><div class="dz-g b">' + ra + fl + da + '</div><div class="dz-g c">' + sp + ai + '</div><div class="dz-g d">' + snapshot + quick + '</div></div>';
+      '<div class="dz-g a">' + rev + stages + '</div><div class="dz-g b">' + ra + fl + da + '</div><div class="dz-g c">' + sp + ai + '</div><div class="dz-g d">' + td + forecastCard + tip + quick + '</div></div>';
   }
 
   window.dxP = function (k) { P.key = k; if (k !== 'custom') { P.from = P.to = ''; } renderView(); };
@@ -278,7 +271,8 @@
     '.dz-spark{position:absolute;right:18px;top:60px;width:30%;height:34px;opacity:.28;pointer-events:none;z-index:0}' +
     '.dz-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.dz-chip.up{background:#e3f6c5;color:#2c6b0f}.dz-chip.down{background:#fde5e2;color:#b4301f}.dz-chip.flat{background:var(--dz-chip);color:var(--dz-mut)}.dz-kpi.lime .dz-chip{background:rgba(17,19,18,.12);color:#111312}' +
     'html[data-theme=dark] .dz-chip.up{background:#26401a;color:#b6ea85}html[data-theme=dark] .dz-chip.down{background:#4a2420;color:#f1a79c}' +
-    '.dz-g{display:grid;gap:16px;margin-top:16px}.dz-g.a{grid-template-columns:2fr 1fr}.dz-g.b{grid-template-columns:repeat(3,1fr)}.dz-g.c{grid-template-columns:1.2fr 1fr}' +
+    '.dz-g{display:grid;gap:16px;margin-top:16px}.dz-g.a{grid-template-columns:2fr 1fr}.dz-g.b{grid-template-columns:repeat(3,1fr)}.dz-g.c{grid-template-columns:1.2fr 1fr}.dz-g.d{grid-template-columns:1.1fr 1fr 1.2fr 1.2fr}' +
+    '.dz-rank{width:26px;height:26px;border-radius:8px;background:var(--dz-chip);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}.dz-forecast-value{font-size:clamp(23px,2.5vw,32px);font-weight:750;letter-spacing:-.04em;margin:18px 0 6px}.dz-card.dz-forecast p{font-size:12px;color:var(--dz-mut);margin:0 0 18px}.dz-card.dz-forecast>small{display:block;margin-top:9px;color:var(--dz-mut);font-size:11px}.dz-tip{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#effbdc,#f8fff0);border-color:#e4f5d2}.dz-tip h3{margin:0 0 6px;font-size:16px}.dz-tip p{font-size:12px;line-height:1.5;color:#5e6b55;margin:0}.dz-tip .dz-btn{margin-left:auto;flex:none}.dz-quick .dz-qa-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.dz-qa-grid button{border:1px solid var(--dz-bd);border-radius:14px;background:var(--dz-chip);padding:13px 8px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--dz-ink);font-weight:600;font-size:12px}.dz-qa-grid button i{font-size:18px;color:#4e9a18}.dz-qa-grid button:hover{border-color:#9edb35;transform:translateY(-1px)}' +
     '.dz-card{padding:20px 22px}.dz-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}.dz-ch h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}.dz-ch p{margin:5px 0 0;font-size:12.5px;color:var(--dz-mut);display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
     '.dz-big{font-size:22px;font-weight:700;letter-spacing:-.03em;color:var(--dz-ink)}.dz-big .dz-cu{font-size:.55em}' +
     '.dz-key{display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-left:6px}.dz-key i{width:14px;height:3px;border-radius:2px;background:var(--dz-ink);display:inline-block;margin-left:8px}.dz-key i:first-child{margin-left:0}.dz-key i.prev{background:repeating-linear-gradient(90deg,#b9bcb3 0 4px,transparent 4px 8px)}' +
@@ -300,9 +294,9 @@
     '.dz-empty{color:var(--dz-mut);font-size:13px;padding:10px 0}' +
     '.dz-ai{display:flex;align-items:center;gap:16px}.dz-ai>div{flex:1;min-width:0}.dz-ai h3{margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-.02em}.dz-ai p{margin:0;font-size:13px;line-height:1.5;color:var(--dz-mut)}.dz-bot{width:56px;height:56px;border-radius:18px;background:var(--dz-ink);color:var(--dz-lime);font-size:22px;display:flex;align-items:center;justify-content:center;flex:none}' +
     '.dz :focus-visible{outline:2px solid var(--dz-ink);outline-offset:2px}html[data-theme=dark] .dz :focus-visible{outline-color:var(--dz-lime)}' +
-    '@media(max-width:1180px){.dz-kpis{grid-template-columns:repeat(2,1fr)}.dz-g.b{grid-template-columns:1fr 1fr}.dz-g.b>:last-child{grid-column:1/-1}}' +
-    '@media(max-width:1000px){.dz-g.a,.dz-g.c{grid-template-columns:1fr}}' +
-    '@media(max-width:720px){.dz-kpis,.dz-g.b{grid-template-columns:1fr}.dz-hr{width:100%}.dz-range{width:100%;overflow-x:auto}.dz-card{padding:16px}.dz-ai{flex-wrap:wrap}.dz-btn.lime[onclick^=dxAI]{width:100%;justify-content:center}.dz-spark{position:absolute;right:18px;top:60px;width:30%;height:34px;opacity:.28;pointer-events:none;z-index:0}}' +
+    '@media(max-width:1180px){.dz-kpis{grid-template-columns:repeat(2,1fr)}.dz-g.b{grid-template-columns:1fr 1fr}.dz-g.b>:last-child{grid-column:1/-1}.dz-g.d{grid-template-columns:1fr 1fr}.dz-g.d>:nth-child(3){grid-column:1/-1}}' +
+    '@media(max-width:1000px){.dz-g.a,.dz-g.c{grid-template-columns:1fr}.dz-g.d{grid-template-columns:1fr 1fr}}' +
+    '@media(max-width:720px){.dz-kpis,.dz-g.b,.dz-g.d{grid-template-columns:1fr}.dz-g.d>:nth-child(3){grid-column:auto}.dz-tip{align-items:flex-start;flex-wrap:wrap}.dz-tip .dz-btn{margin-left:0;width:100%;justify-content:center}.dz-hr{width:100%}.dz-range{width:100%;overflow-x:auto}.dz-card{padding:16px}.dz-ai{flex-wrap:wrap}.dz-btn.lime[onclick^=dxAI]{width:100%;justify-content:center}.dz-spark{position:absolute;right:18px;top:60px;width:30%;height:34px;opacity:.28;pointer-events:none;z-index:0}}' +
     '.dx-ni{width:18px;text-align:center;font-size:14px;opacity:.9}#navlist .navitem.active{background:rgba(255,255,255,.14);border-radius:8px;margin:0 8px;padding-left:12px;border-left-color:transparent}#navlist .navitem{padding-left:12px;margin:0 8px;border-radius:8px;border-left-color:transparent}' +
     '#dxQuick{padding:6px 12px 18px}.dx-sai{width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:10px;padding:10px 12px;margin-bottom:10px}.dx-sai i{font-size:18px;color:#7be39a}.dx-sai b{display:block;font-size:13px}.dx-sai small{display:block;font-size:11px;opacity:.75}' +
     '.dx-qh{background:var(--dg,#1b7f3a);color:#fff;font-weight:700;font-size:13px;padding:8px 12px;border-radius:8px 8px 0 0}.dx-qb{display:flex;width:100%;gap:8px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-top:0;color:inherit;padding:8px 12px;font-size:13px;text-align:left}.dx-qb:last-child{border-radius:0 0 8px 8px}.dx-qb:hover{background:rgba(255,255,255,.16)}' +

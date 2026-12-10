@@ -866,14 +866,3 @@ html[data-theme="dark"] #homePage .hp-mi{background:rgba(255,255,255,.06);}
   .crm-barlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .crm-dupgroup{border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px;}
   .crm-dupwhy{font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px;}
-
-/* Dashboard v2: business snapshot + practical quick actions, aligned with the CRM dashboard's lime/light-card design. */
-.dz-g.d{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:14px;margin-top:14px;}
-.dz-snapgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:4px 0 8px;}
-.dz-snapgrid>div{background:var(--paper-2);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;}
-.dz-snapgrid small{display:block;color:var(--ink-soft);font-size:11px;margin-bottom:7px;}
-.dz-snapgrid b{display:block;font-size:17px;font-weight:750;overflow-wrap:anywhere;}
-.dz-snapgrid .dz-alertval{color:var(--bad);}
-.dz-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:6px 0;}
-.dz-quick .dz-btn{justify-content:center;min-height:44px;}
-@media(max-width:850px){.dz-g.d{grid-template-columns:1fr;}.dz-snapgrid{grid-template-columns:repeat(2,minmax(0,1fr));}}

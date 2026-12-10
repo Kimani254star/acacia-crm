@@ -69,11 +69,13 @@
   function waiting() { return '<div class="empty">Books has not been read yet. Open Invoices &amp; Payments or press Refresh from Books.</div>'; }
 
   /* ---------- 1. Leads -> Quotations ---------- */
+  /* Books keeps a customer per currency ("Acme Ltd USD"): match on the name without the currency tail */
+  function baseName(v) { return low(v).replace(/\s+(usd|eur|gbp|kes|ugx|tzs|zar|aed)$/i, '').trim(); }
   function quotesOfLead(l) {
-    var d = db(), names = [low(l.name), low(l.company)].filter(Boolean), em = low(l.email), mob = String(l.mobile || l.phone || '').replace(/\D/g, '').slice(-9);
+    var d = db(), names = [baseName(l.name), baseName(l.company)].filter(Boolean), em = low(l.email), mob = String(l.mobile || l.phone || '').replace(/\D/g, '').slice(-9);
     var cts = {}; (d.contacts || []).forEach(function (ct) { var same = (em && low(ct.email) === em) || (mob.length >= 9 && String(ct.mobile || ct.phone || '').replace(/\D/g, '').slice(-9) === mob); if (same) cts[ct.id] = 1; });
     var L = links();
-    return quotesOf().filter(function (q) { return cts[q.contact] || names.indexOf(low(q.customerName)) >= 0 || String(L['quotelead:' + q.number] || '') === String(l.id); });
+    return quotesOf().filter(function (q) { return cts[q.contact] || names.indexOf(baseName(q.customerName)) >= 0 || String(L['quotelead:' + q.number] || '') === String(l.id); });
   }
   function quoteRow(q, withAction) {
     var st = quoteStatus(q), dl = dealOfQuote(q), tot = num(q.booksTotal);

@@ -133,8 +133,9 @@
     d.quotes = d.quotes || [];
     var byBid = {}, byName = {}; (d.contacts || []).forEach(function (ct) { if (ct._bk && ct._bk.id != null) byBid[String(ct._bk.id)] = ct; var n = low(cname(ct)); if (n && !byName[n]) byName[n] = ct; });
     var rep = BK && BK.repOf || {};
+    var seenNo = {};
     list.forEach(function (b) {
-      var no = b.quoteNumber || b.number || b.id; if (!no) return; var key = 'bkq:' + no; keep[key] = 1;
+      var no = b.quoteNumber || b.number || b.id; if (!no) return; seenNo[no] = (seenNo[no] || 0) + 1; var key = 'bkq:' + no + (seenNo[no] > 1 ? '#' + seenNo[no] : ''); keep[key] = 1;
       var ct = (b.customerId != null && byBid[String(b.customerId)]) || byName[low(b.customer || b.customerName)] || null;
       var its = (b.items || []).map(function (i) {
         var qty = num(i.qty != null ? i.qty : (i.quantity != null ? i.quantity : 1)) || 1, price = num(i.price != null ? i.price : (i.rate != null ? i.rate : i.unitPrice));
@@ -146,7 +147,7 @@
       var sub = its.reduce(function (s, i) { return s + i.qty * i.price * (1 - i.discount / 100); }, 0), vat = num(b.vat), taxRate;
       if (vat > 0 && sub > 0) taxRate = r2(vat / sub * 100); else { var f = its.filter(function (i) { return i.taxRate != null; })[0]; taxRate = f ? f.taxRate : num((d.settings || {}).taxRate); }
       var vu = String(b.validity || b.validUntil || b.expiry || ''), valid = /^\d{4}-\d{2}-\d{2}/.test(vu) ? vu.slice(0, 10) : (num(vu) > 0 ? addDays(iso(b.date), num(vu)) : '');
-      var s = low(b.status), status = /convert|accept|won|approved/.test(s) ? 'Accepted' : /declin|reject|lost/.test(s) ? 'Declined' : /expire/.test(s) ? 'Expired' : /sent/.test(s) ? 'Sent' : 'Draft';
+      var s = low(b.status), status = /convert|accept|won|approved/.test(s) ? 'Accepted' : /declin|reject|lost|cancel|void/.test(s) ? 'Declined' : /expire/.test(s) ? 'Expired' : /sent|post|issued|email|shared/.test(s) ? 'Sent' : 'Draft';
       var rec = { number: String(no), account: ct ? (ct.account || '') : '', contact: ct ? ct.id : '', customerName: ct ? cname(ct) : (b.customer || b.customerName || ''), date: iso(b.date) || today(), validUntil: valid, taxRate: taxRate, status: status, items: its, notes: b.notes || '', booksTotal: r2(num(b.total)) }, hh = h(rec);
       var q = d.quotes.filter(function (x) { return x.bk === key; })[0];
       if (!q) { d.quotes.push(Object.assign({ id: 'qt_bk' + hx(key).slice(0, 8), deal: '', owner: ownerFor(ct ? rep[ct.id] : '') || (ct && ct.owner) || (user() || {}).name || '', terms: 'Payment due within 30 days of acceptance.', bk: key, _bkh: hh, source: 'Acacia Books' }, rec)); ch = true; }

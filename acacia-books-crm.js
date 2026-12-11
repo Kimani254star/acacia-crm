@@ -205,6 +205,12 @@
       /* The read function may only return some keys: ask the plain reader for any of quotes / orders it left out */
       var miss = ['quotes', 'orders'].filter(function (k) { return !RAW[k]; });
       if (miss.length) { try { var r2 = await w.AcaciaCloud.rpc('acx_books_read', { p_company: u.companyId, p_keys: miss }); (r2 || []).forEach(function (r) { if (r && r.key) { RAW[r.key] = r; KNOWN[r.key] = r.updated_at; got++; } }); } catch (e2) { console.warn('[acacia-books-crm] quotes/orders fallback', e2); } }
+      /* last resort: read Books' company rows directly when the read functions leave quotes / orders out */
+      var gone = ['quotes', 'orders', 'exchangeRates'].filter(function (k) { return !RAW[k]; });
+      if (gone.length && w.AcaciaCloud.req) { try {
+        var rs = await w.AcaciaCloud.req('company_state?select=key,value,updated_at&company_id=eq.' + encodeURIComponent(u.companyId) + '&key=in.(' + gone.join(',') + ')');
+        if (rs.ok) (await rs.json()).forEach(function (r) { if (typeof r.value !== 'string') r.value = JSON.stringify(r.value); RAW[r.key] = r; got++; });
+      } catch (e3) { console.warn('[acacia-books-crm] direct read', e3); } }
       /* Books keeps stock per warehouse (inventory_<warehouse>): join them into the one list this module reads */
       (function () { var all = [], any = false, last = null; Object.keys(RAW).forEach(function (k) { if (k.indexOf('inventory_') !== 0) return; var v = parseRow(k); if (Array.isArray(v)) { any = true; v.forEach(function (x) { if (x && typeof x === 'object') { if (!x.warehouse) x.warehouse = k.slice(10); all.push(x); } }); if (!last || String(RAW[k].updated_at) > String(last)) last = RAW[k].updated_at; } }); if (any) RAW.inventory = { key: 'inventory', value: JSON.stringify(all), updated_at: last }; })();
       if (got || !BK || force === true) {
@@ -347,7 +353,7 @@
 
   /* ---------- public api ---------- */
   w.AcaciaBooksCRM = {
-    refresh: function () { ST.msg = 'Refreshing…'; sync(true); },
+    refresh: function () { ST.msg = 'Refreshing…'; return sync(true); },
     /* Revenue read from Books for the dashboard / targets: invoices issued (not draft/void/pending) less credit notes, plus payments collected. null until Books has been read. */
     /* Books documents (invoices, orders, payments, credit notes) for the flow panels, limited to what this user may see. */
     docs: function () { if (!BK) return null; return { invoices: BK.invoices.filter(mine), orders: BK.orders.filter(mine), payments: BK.payments.filter(mine), credits: BK.credits.filter(mine) }; },

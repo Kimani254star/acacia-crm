@@ -67,18 +67,19 @@
   var STAGE = { Pending: ['Negotiation', 80], Confirmed: ['Negotiation', 90], Processing: ['Negotiation', 95], Fulfilled: ['Closed Won', 100] };
 
   /* ---------- 1. quotations -> leads ---------- */
-  function quotesToLeads(d, cut) {
-    var made = 0, D = docs(), invByCt = {};
-    if (D) D.invoices.forEach(function (i) { if (i.ctId && !/^(Draft|Void|Pending approval)$/.test(i.status)) invByCt[i.ctId] = 1; });
+  /* all = the "Import from Books" button: also takes drafts and quotes whose lead was deleted earlier.
+     why (optional) collects the reason each quotation was skipped. */
+  function quotesToLeads(d, all, why) {
+    var made = 0, skip = function (r) { if (why) why[r] = (why[r] || 0) + 1; };
     (d.quotes || []).filter(function (q) { return q.bk; }).forEach(function (q) {
-      var st = q.status; if (!/^(Sent|Accepted|Expired)$/.test(st || '')) return;
-      if (q.date && q.date < cut) return;
+      var st = q.status || 'Sent';
+      if (st === 'Declined' || st === 'Rejected') return skip('declined');
+      if (!all && st === 'Draft') return skip('draft');
       var key = 'quote:' + q.number;
-      if (d.settings.autoFlowDone[key]) return;
-      if (dealOfQuote(d, q)) return;                       /* already a deal */
-      if (q.contact && invByCt[q.contact]) return;         /* existing paying customer, not a lead */
-      if (leadForQuote(d, q)) return;                      /* a lead already covers this customer */
-      var name = String(q.customerName || '').replace(/\s+(usd|eur|gbp|kes|ugx|tzs|zar|aed)$/i, '').trim(); if (!name) return;
+      if (leadForQuote(d, q)) return skip('already have a lead');
+      if (!all && d.settings.autoFlowDone[key]) return skip('lead was deleted earlier');
+      if (!all && dealOfQuote(d, q)) return skip('already a deal');
+      var name = String(q.customerName || '').replace(/\s+(usd|eur|gbp|kes|ugx|tzs|zar|aed)$/i, '').trim(); if (!name) return skip('no customer name');
       var ct = (d.contacts || []).filter(function (c) { return String(c.id) === String(q.contact); })[0] || {};
       var lead = {
         id: 'lead_bk' + hx(key), name: name, company: name, title: '', industry: '',
@@ -154,7 +155,7 @@
     var res = { leads: 0, deals: 0, updated: 0 };
     try {
       cfg(d); var cut = windowFrom(d);
-      res.leads = quotesToLeads(d, cut);
+      res.leads = quotesToLeads(d);
       var o = ordersToDeals(d, cut); res.deals = o.made; res.updated = o.upd;
       if (res.leads || res.deals || res.updated) {
         try { if ((res.leads || res.deals) && typeof notify === 'function') notify('Books flow: ' + res.leads + ' lead(s) and ' + res.deals + ' deal(s) created automatically' + (res.updated ? ', ' + res.updated + ' deal(s) updated' : '') + '.'); } catch (e) {}
@@ -177,7 +178,22 @@
   }
   setInterval(function () { try { var r = run(); if (r && (r.leads || r.deals || r.updated) && typeof w.renderView === 'function') { var a = document.activeElement; if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) w.renderView(); } } catch (e) {} }, 20000);
 
+  async function importQuotes() {
+    var say = function (m) { try { alert(m); } catch (e) {} };
+    try { if (w.AcaciaBooksCRM) await w.AcaciaBooksCRM.refresh(); } catch (e) {}
+    var d = db(), i = info(); if (!d || !me()) return say('Sign in first.');
+    var n = (d.quotes || []).filter(function (q) { return q.bk; }).length;
+    if (!n) return say((!i || !i.read || i.quotes < 0)
+      ? 'No quotations arrived from Books for company ID "' + ((i && i.company) || me().companyId || 'none') + '". Check that Books uses the same company ID and has saved to the cloud.'
+      : 'Books has no quotations under company ID "' + i.company + '".');
+    cfg(d); var why = {}, made = quotesToLeads(d, true, why);
+    if (made) { try { save(); } catch (e) { console.warn('[autoflow] save', e); } try { w.renderView(); } catch (e) {} }
+    var skipped = Object.keys(why).map(function (k) { return why[k] + ' ' + k; }).join(', ');
+    say(n + ' Books quotation(s) read. ' + made + ' lead(s) created.' + (skipped ? ' Skipped: ' + skipped + '.' : ''));
+  }
+
   w.AcaciaAutoFlow = {
+    importQuotes: importQuotes,
     run: function (force) { var r = run(force); try { if (r && (r.leads || r.deals || r.updated)) w.renderView(); } catch (e) {} return r; },
     off: function () { var d = db(); if (!d) return; cfg(d); d.settings.autoFlowOff = true; try { save(); } catch (e) {} return 'Automatic leads and deals from Books are OFF.'; },
     on: function () { var d = db(); if (!d) return; cfg(d); d.settings.autoFlowOff = false; try { save(); } catch (e) {} return 'Automatic leads and deals from Books are ON.'; },

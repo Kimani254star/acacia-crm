@@ -847,7 +847,7 @@ function renderLeads(c){
   c.innerHTML = `
     <div class="pageheader">
       <div><h1>Leads</h1><div class="sub">${base.length} total leads · ${base.filter(l=>l.status==="New").length} new</div></div>
-      <div class="actions">${canManage('leads') ? `<button class="btn btn-primary" onclick="openLeadForm()">+ New Lead</button>` : ``}</div>
+      <div class="actions">${canManage('leads') ? `<button class="btn" onclick="AcaciaAutoFlow.importQuotes()">Import from Books quotes</button> <button class="btn btn-primary" onclick="openLeadForm()">+ New Lead</button>` : ``}</div>
     </div>
     <div class="tabletoolbar">
       <input id="leadSearchInput" placeholder="Search name or company..." value="${leadFilters.search}" oninput="leadFilters.search=this.value;renderLeads(document.getElementById('content'))">

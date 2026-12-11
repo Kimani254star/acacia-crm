@@ -53,3 +53,6 @@ Only acacia-dashboard.js changed (plus the cache version in sw.js). Same data, s
 
 ## Home page fix (7 Dec 2026)
 index.html no longer loads the landing page from acacia-books.vercel.app (that Vercel deployment returned 404 DEPLOYMENT_NOT_FOUND and covered the whole CRM). The CRM's own built-in home page, with Log in and Create account, shows instead.
+
+## Dashboard period filter
+Dashboard 7D/30D/90D/12M pills replaced by a dropdown: This financial year, Last financial year, Year to date, This month, Last month, This quarter, Last quarter, Last 30 days, Last 90 days, Last 12 months, This week, Today, All time, Custom range. From/To dates show the selected range and switch to Custom when edited. Financial year starts in October unless DB.settings.fiscalStartMonth (1-12) or fiscalYear (month name) is set; quarters follow the financial year.

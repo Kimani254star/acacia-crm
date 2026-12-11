@@ -24,13 +24,38 @@
   function pct(cur, prev) { if (!prev) return cur ? 100 : null; return Math.round((cur - prev) / prev * 100); }
 
   /* ---------- period (7D / 30D / 90D / 12M / custom) ---------- */
-  var PK = { '7': 7, '30': 30, '90': 90, '365': 365 };
+  var PERIODS = [['fy', 'This financial year'], ['lfy', 'Last financial year'], ['ytd', 'Year to date'], ['month', 'This month'], ['lmonth', 'Last month'], ['qtr', 'This quarter'], ['lqtr', 'Last quarter'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['365', 'Last 12 months'], ['week', 'This week'], ['today', 'Today'], ['all', 'All time'], ['custom', 'Custom range...']];
+  function pLabel(k) { for (var i = 0; i < PERIODS.length; i++) if (PERIODS[i][0] === k) return PERIODS[i][1]; return 'Last 30 days'; }
+  /* first month of the financial year: Settings value if present (1-12 or a month name), otherwise October */
+  function fyMonth() {
+    var st = (typeof DB !== 'undefined' && DB && DB.settings) || {}, v = st.fiscalStartMonth || st.fiscalYear || '';
+    var n = parseInt(v, 10); if (n >= 1 && n <= 12) return n - 1;
+    var names = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], m = String(v).toLowerCase().match(/jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/);
+    return m ? names.indexOf(m[0]) : 9;
+  }
+  function earliest() {
+    var m = '', add = function (d) { if (d && (!m || d < m)) m = d; };
+    try { sc(DB.deals).forEach(function (d) { add(d.created); add(d.closing); }); sc(DB.leads).forEach(function (l) { add(l.created); }); var BR = booksRev(); if (BR) BR.records.forEach(function (r) { add(r.date); }); } catch (e) {}
+    return m || iso(new Date(new Date().getFullYear(), 0, 1));
+  }
   function range() {
-    var t = new Date(); t.setHours(0, 0, 0, 0); var s, e = new Date(t), n, ps, pe;
-    if (P.key === 'custom' && P.from && P.to && P.from <= P.to) { s = new Date(P.from + 'T00:00:00'); e = new Date(P.to + 'T00:00:00'); n = Math.round((e - s) / 864e5) + 1; }
-    else { if (!PK[P.key] && P.key !== 'custom') P.key = '30'; n = PK[P.key] || 30; s = new Date(t); s.setDate(t.getDate() - n + 1); }
-    pe = new Date(s); pe.setDate(s.getDate() - 1); ps = new Date(pe); ps.setDate(pe.getDate() - n + 1);
-    return { s: iso(s), e: iso(e), ps: iso(ps), pe: iso(pe), n: n, sd: s, psd: ps };
+    var t = new Date(); t.setHours(0, 0, 0, 0); var k = P.key, s, e, fm = fyMonth(), Y = t.getFullYear(), M = t.getMonth();
+    if (!PERIODS.some(function (x) { return x[0] === k; })) k = P.key = '30';
+    var fyS = new Date(M >= fm ? Y : Y - 1, fm, 1), fyE = function (st) { return new Date(st.getFullYear() + 1, st.getMonth(), 0); };
+    if (k === 'custom' && P.from && P.to && P.from <= P.to) { s = new Date(P.from + 'T00:00:00'); e = new Date(P.to + 'T00:00:00'); }
+    else if (k === 'fy') { s = fyS; e = fyE(fyS); }
+    else if (k === 'lfy') { s = new Date(fyS.getFullYear() - 1, fm, 1); e = fyE(s); }
+    else if (k === 'ytd') { s = fyS; e = new Date(t); }
+    else if (k === 'month') { s = new Date(Y, M, 1); e = new Date(Y, M + 1, 0); }
+    else if (k === 'lmonth') { s = new Date(Y, M - 1, 1); e = new Date(Y, M, 0); }
+    else if (k === 'qtr' || k === 'lqtr') { var q = Math.floor(((M - fm + 12) % 12) / 3), qs = new Date(Y, M - ((M - fm + 12) % 12 % 3), 1); if (k === 'lqtr') qs = new Date(qs.getFullYear(), qs.getMonth() - 3, 1); s = qs; e = new Date(qs.getFullYear(), qs.getMonth() + 3, 0); }
+    else if (k === 'week') { var dow = (t.getDay() + 6) % 7; s = new Date(Y, M, t.getDate() - dow); e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6); }
+    else if (k === 'today') { s = new Date(t); e = new Date(t); }
+    else if (k === 'all') { s = new Date(earliest() + 'T00:00:00'); e = new Date(t); }
+    else if (k === '365') { s = new Date(Y - 1, M, t.getDate() + 1); e = new Date(t); }
+    else { var d = k === '90' ? 90 : 30; s = new Date(t); s.setDate(t.getDate() - d + 1); e = new Date(t); }
+    var n = Math.round((e - s) / 864e5) + 1, pe = new Date(s); pe.setDate(s.getDate() - 1); var ps = new Date(pe); ps.setDate(pe.getDate() - n + 1);
+    return { s: iso(s), e: iso(e), ps: iso(ps), pe: iso(pe), n: n, sd: s, psd: ps, key: k };
   }
   function kfmt(n) { n = num(n); var a = Math.abs(n); if (a >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'; if (a >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K'; return String(Math.round(n)); }
   function cur() { return window.acxCur ? window.acxCur() : 'KES'; }
@@ -123,8 +148,8 @@
     var oIn = openD.filter(function (d) { return inR(d.created, R.s, R.e); }), oPrev = openD.filter(function (d) { return inR(d.created, R.ps, R.pe); });
     var exp = openD.reduce(function (s, d) { return s + wt(d); }, 0);
     var eIn = oIn.reduce(function (s, d) { return s + wt(d); }, 0), ePrev = oPrev.reduce(function (s, d) { return s + wt(d); }, 0);
-    var vs = 'vs previous ' + (P.key === '365' ? '12 months' : R.n + ' days');
-    var label = P.key === '7' ? 'over the last 7 days' : P.key === '90' ? 'over the last 90 days' : P.key === '365' ? 'over the last 12 months' : P.key === 'custom' && P.from && P.to ? 'from ' + fmtDate(P.from) + ' to ' + fmtDate(P.to) : 'over the last 30 days';
+    var vs = 'vs previous period';
+    var label = P.key === 'custom' && P.from && P.to ? 'from ' + fmtDate(P.from) + ' to ' + fmtDate(P.to) : P.key === 'all' ? 'across all time' : '(' + pLabel(P.key).toLowerCase() + ': ' + fmtDate(R.s) + ' to ' + fmtDate(R.e) + ')';
     var user = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) || {};
     var first = String(user.name || '').trim().split(/\s+/)[0] || 'there', co = user.company || 'Acacia';
     var hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
@@ -197,16 +222,17 @@
 
     var ai = '<section class="dz-card dz-ai"><span class="dz-bot"><i class="fa-solid fa-wand-magic-sparkles"></i></span><div><h3>Acacia AI sales assistant</h3><p>Ask about overdue follow-ups, deals at risk, top deals or who is leading. Answers come from your own CRM data.</p></div><button class="dz-btn lime" onclick="dxAI()">Ask Acacia AI</button></section>';
 
-    var pills = [['7', '7D'], ['30', '30D'], ['90', '90D'], ['365', '12M'], ['custom', 'Custom']].map(function (s) { return '<button class="' + (P.key === s[0] ? 'on' : '') + '" aria-pressed="' + (P.key === s[0]) + '" onclick="dxP(\'' + s[0] + '\')">' + s[1] + '</button>'; }).join('');
-    var cust = P.key === 'custom' ? '<div class="dz-cust"><input type="date" id="dxFrom" aria-label="From date" value="' + P.from + '" onchange="dxC()"><span>to</span><input type="date" id="dxTo" aria-label="To date" value="' + P.to + '" onchange="dxC()"></div>' : '';
+    var pills = '<select class="dz-sel" id="dxSel" aria-label="Period" onchange="dxP(this.value)">' + PERIODS.map(function (x) { return '<option value="' + x[0] + '"' + (P.key === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+      '<span class="dz-dates"><input type="date" id="dxFrom" aria-label="From date" value="' + R.s + '" onchange="dxC()"><span>to</span><input type="date" id="dxTo" aria-label="To date" value="' + R.e + '" onchange="dxC()"></span>';
+    var cust = '';
     var canDeal = true; try { canDeal = canManage('deals'); } catch (e) {}
     c.innerHTML = '<div class="dz"><div class="dz-head"><div class="dz-hl"><div class="dz-eye"><i></i>' + E(dstr) + ' · ' + openD.length + ' live deals</div><h1>' + greet + ', <em>' + E(first) + '</em></h1><p>Here\'s how the ' + E(co) + ' pipeline is moving ' + label + '.</p></div>' +
       '<div class="dz-hr"><div class="dz-range" role="group" aria-label="Period">' + pills + '</div><button class="dz-btn" onclick="exportCSV(\'deals\')"><i class="fa-solid fa-download"></i> Export</button>' + (canDeal ? '<button class="dz-btn lime" onclick="openDealForm()"><i class="fa-solid fa-plus"></i> New deal</button>' : '') + '</div></div>' + cust + kpis +
       '<div class="dz-g a">' + rev + stages + '</div><div class="dz-g b">' + ra + fl + da + '</div><div class="dz-g c">' + sp + ai + '</div><div class="dz-g d">' + td + forecastCard + tip + quick + '</div></div>';
   }
 
-  window.dxP = function (k) { P.key = k; if (k !== 'custom') { P.from = P.to = ''; } renderView(); };
-  window.dxC = function () { P.from = (document.getElementById('dxFrom') || {}).value || ''; P.to = (document.getElementById('dxTo') || {}).value || ''; if (P.from && P.to) renderView(); };
+  window.dxP = function (k) { if (k === 'custom') { var r = range(); P.from = r.s; P.to = r.e; } else { P.from = P.to = ''; } P.key = k; renderView(); };
+  window.dxC = function () { var f = (document.getElementById('dxFrom') || {}).value || '', t = (document.getElementById('dxTo') || {}).value || ''; if (f && t && f <= t) { P.key = 'custom'; P.from = f; P.to = t; renderView(); } };
   window.renderDashboard = renderDash;
 
   /* ---------- Acacia AI Sales Assistant (answers from this company's CRM data) ---------- */
@@ -264,6 +290,7 @@
     '.dz-hr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}' +
     '.dz-range{display:flex;align-items:center;gap:2px}.dz-range button{border:0;background:transparent;color:var(--dz-mut);font-size:12.5px;font-weight:600;padding:8px 13px;border-radius:999px;transition:background .15s,color .15s}.dz-range button:hover{color:var(--dz-ink)}.dz-range button.on{background:var(--dz-ink);color:var(--dz-card)}' +
     '.dz-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--dz-bd);background:var(--dz-card);color:var(--dz-ink);font-size:13px;font-weight:600;padding:10px 16px;border-radius:999px;transition:filter .15s,transform .15s}.dz-btn:hover{filter:brightness(.97)}.dz-btn.lime{background:var(--dz-lime);border-color:var(--dz-lime);color:#111312}.dz-btn.lime:hover{background:var(--dz-lime2);filter:none}' +
+    '.dz-sel{border:1px solid var(--dz-bd);background:var(--dz-card);color:var(--dz-ink);font-size:13px;font-weight:600;padding:9px 34px 9px 14px;border-radius:999px;cursor:pointer;max-width:100%}.dz-dates{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dz-mut);margin-left:8px}.dz-dates input{padding:7px 10px;border:1px solid var(--dz-bd);border-radius:10px;background:var(--dz-card);color:var(--dz-ink)}' +
     '.dz-cust{display:flex;gap:8px;align-items:center;margin:-10px 0 18px;font-size:13px;color:var(--dz-mut)}.dz-cust input{padding:7px 10px;border:1px solid var(--dz-bd);border-radius:10px;background:var(--dz-card);color:var(--dz-ink)}' +
     '.dz-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}' +
     '.dz-kpi,.dz-card{background:var(--dz-card);border:1px solid var(--dz-bd);border-radius:24px;min-width:0}' +
@@ -303,7 +330,7 @@
     '.dz :focus-visible{outline:2px solid var(--dz-ink);outline-offset:2px}html[data-theme=dark] .dz :focus-visible{outline-color:var(--dz-lime)}' +
     '@media(max-width:1180px){.dz-kpis{grid-template-columns:repeat(2,1fr)}.dz-g.b{grid-template-columns:1fr 1fr}.dz-g.b>:last-child{grid-column:1/-1}.dz-g.d{grid-template-columns:1fr 1fr}.dz-g.d>:nth-child(3){grid-column:1/-1}}' +
     '@media(max-width:1000px){.dz-g.a,.dz-g.c{grid-template-columns:1fr}.dz-g.d{grid-template-columns:1fr 1fr}}' +
-    '@media(max-width:720px){.dz-kpis,.dz-g.b,.dz-g.d{grid-template-columns:1fr}.dz-g.d>:nth-child(3){grid-column:auto}.dz-tip{align-items:flex-start;flex-wrap:wrap}.dz-tip .dz-btn{margin-left:0;width:100%;justify-content:center}.dz-hr{width:100%}.dz-range{width:100%;overflow-x:auto}.dz-card{padding:16px}.dz-ai{flex-wrap:wrap}.dz-btn.lime[onclick^=dxAI]{width:100%;justify-content:center}.dz-spark{position:absolute;right:18px;top:60px;width:30%;height:34px;opacity:.28;pointer-events:none;z-index:0}}' +
+    '@media(max-width:720px){.dz-kpis,.dz-g.b,.dz-g.d{grid-template-columns:1fr}.dz-g.d>:nth-child(3){grid-column:auto}.dz-tip{align-items:flex-start;flex-wrap:wrap}.dz-tip .dz-btn{margin-left:0;width:100%;justify-content:center}.dz-hr{width:100%}.dz-range{width:100%;flex-wrap:wrap;gap:8px}.dz-dates{margin-left:0;flex-wrap:wrap}.dz-card{padding:16px}.dz-ai{flex-wrap:wrap}.dz-btn.lime[onclick^=dxAI]{width:100%;justify-content:center}.dz-spark{position:absolute;right:18px;top:60px;width:30%;height:34px;opacity:.28;pointer-events:none;z-index:0}}' +
     '.dx-ni{width:18px;text-align:center;font-size:14px;opacity:.9}#navlist .navitem.active{background:rgba(255,255,255,.14);border-radius:8px;margin:0 8px;padding-left:12px;border-left-color:transparent}#navlist .navitem{padding-left:12px;margin:0 8px;border-radius:8px;border-left-color:transparent}' +
     '#dxQuick{padding:6px 12px 18px}.dx-sai{width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:10px;padding:10px 12px;margin-bottom:10px}.dx-sai i{font-size:18px;color:#7be39a}.dx-sai b{display:block;font-size:13px}.dx-sai small{display:block;font-size:11px;opacity:.75}' +
     '.dx-qh{background:var(--dg,#1b7f3a);color:#fff;font-weight:700;font-size:13px;padding:8px 12px;border-radius:8px 8px 0 0}.dx-qb{display:flex;width:100%;gap:8px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-top:0;color:inherit;padding:8px 12px;font-size:13px;text-align:left}.dx-qb:last-child{border-radius:0 0 8px 8px}.dx-qb:hover{background:rgba(255,255,255,.16)}' +

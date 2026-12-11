@@ -27,3 +27,13 @@
 
 ## Important limitation
 The ZIP contains application code, not the live Supabase schema or deployed RPC functions. The code is syntax-checked, but live database permissions, RPC availability, the exact Books document payload fields, and end-to-end multi-company sync must still be verified in the deployed environment. Automatic Deal linking from a Books document requires that Books persist `crmDealId` or `dealId`; otherwise use the manual Deal-level linking action.
+
+
+## Automatic Books -> CRM flow (acacia-autoflow.js)
+Loaded after `acacia-flow.js`. This replaces the "manual only" behaviour for leads and order deals.
+- **Quotation -> Lead:** a Sent/Accepted/Expired Books quotation creates a Lead when no existing lead matches the customer (name, email or phone) and the customer has no Books invoices yet. Existing paying customers never become leads.
+- **Sales order -> Deal:** every non-cancelled Books sales order without a Deal creates one, linked to its quotation (via `sourceQuoteNumber`) and lead. The lead becomes Converted. Stage follows the order status: Pending/Confirmed/Processing = Negotiation, Fulfilled/Invoiced = Closed Won. A stage a person has changed is never overwritten.
+- Only documents from the last 90 days are used (`AcaciaAutoFlow.days(180)` to change). Deleted leads/deals are not recreated.
+- Runs for Admin/Manager sign-ins only, never in a Salesperson-scoped view.
+- Console controls: `AcaciaAutoFlow.run()`, `.off()`, `.on()`, `.days(n)`.
+- `acacia-crm-integration-fix.js` is still NOT loaded from index.html (the earlier note saying it was is incorrect); it would make CRM quotations read-only and replace the Deal editor, so enable it only deliberately.

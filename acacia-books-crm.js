@@ -12,7 +12,7 @@
  * Books remains the source of truth: these records refresh from Books. */
 (function (w) {
   'use strict';
-  var KEYS = ['customers', 'invoices', 'inventory', 'services', 'products', 'receipts', 'customerPayments', 'creditNotes', 'creditNoteApplications', 'quotes', 'orders', 'branches', 'warehouses', 'orgInfo', 'acaciaOrgProfile'];
+  var KEYS = ['customers', 'invoices', 'inventory', 'services', 'products', 'receipts', 'customerPayments', 'creditNotes', 'creditNoteApplications', 'quotes', 'orders', 'branches', 'warehouses', 'orgInfo', 'acaciaOrgProfile', 'exchangeRates'];
   var low = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
   var num = function (v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
   var r2 = function (n) { return Math.round((Number(n) || 0) * 100) / 100; };
@@ -45,6 +45,16 @@
   function taxOf(v) { if (v == null || v === '') return null; var s = String(v); if (/exempt/i.test(s)) return { rate: 0, label: 'Exempt' }; if (/zero/i.test(s)) return { rate: 0, label: 'Zero rated' }; var m = s.match(/\d+(\.\d+)?/); return m ? { rate: Number(m[0]), label: 'VAT ' + Number(m[0]) + '%' } : null; }
   function itemsOf(list) { return (list || []).map(function (i) { return { d: i.desc || i.description || i.product || i.name || i.item || '', q: num(i.qty != null ? i.qty : i.quantity), p: num(i.price != null ? i.price : (i.rate != null ? i.rate : i.unitPrice)), t: num(i.totalWithVat != null ? i.totalWithVat : (i.total != null ? i.total : i.subtotal)), wh: i.warehouse || '' }; }); }
 
+  /* Books documents keep their own currency and exchangeRate (KSh for 1 unit). CRM figures are all in KSh. */
+  function curOf(o) { return String((o && (o.currency || o.transactionCurrency)) || 'KES').trim().toUpperCase() || 'KES'; }
+  function rateOf(o) {
+    var c = curOf(o); if (c === 'KES') return 1;
+    var r = num(o.exchangeRate || o.currencyRate || o.fxRate || (o.fxSnapshot && o.fxSnapshot.rate));
+    if (r > 0 && r !== 1) return r;
+    var t = parseRow('exchangeRates') || {}, a = num(t[c]), k = num(t.KES) || 1;     /* no rate on the document: use Books' rate table */
+    return a > 0 && a / k !== 1 ? a / k : (r > 0 ? r : 1);
+  }
+
   function build() {
     var d = db(); if (!d) return null;
     var custs = arr('customers'), invsRaw = arr('invoices'), warehouses = arr('warehouses'), branchesRaw = parseRow('branches');
@@ -58,8 +68,10 @@
 
     var invById = {}, tdy = today();
     var invoices = invsRaw.map(function (b) {
-      var st = low(b.status), totDoc = num(b.total), tot = num(b.totalKES != null && b.totalKES !== '' ? b.totalKES : b.total);
-      var f = totDoc > 0 && num(b.totalKES) > 0 ? num(b.totalKES) / totDoc : 1;
+      var st = low(b.status), totDoc = num(b.total), fx = rateOf(b), kes = num(b.totalKES);
+      if (curOf(b) !== 'KES' && fx !== 1 && Math.abs(kes - totDoc) < 0.01) kes = 0;      /* totalKES still holds the foreign figure */
+      var f = totDoc > 0 && kes > 0 ? kes / totDoc : fx;
+      var tot = kes > 0 ? kes : totDoc * f;
       var notRec = /draft|pending|void|cancel|reject/.test(st);
       var paid = num(b.amountPaid); if (st === 'paid' && !paid) paid = totDoc;
       var bal = b.balance != null && b.balance !== '' ? num(b.balance) : Math.max(totDoc - paid, 0); if (st === 'paid') bal = 0;
@@ -69,28 +81,30 @@
       var label = /void|cancel|reject/.test(st) ? 'Void' : /pending/.test(st) ? 'Pending approval' : /draft/.test(st) ? 'Draft' : (bal <= 0.005 ? 'Paid' : (paid > 0.005 ? 'Partially paid' : 'Unpaid'));
       var items = itemsOf(b.items), br = b.branch || ''; if (!br) items.some(function (i) { var x = whBranch[low(i.wh)]; if (x) { br = x; return true; } return false; });
       var ct = find(b.customerId, b.customer || b.customerName);
-      var rec = { id: String(b.id), no: b.invoiceNumber || b.id, date: date, due: due, customer: b.customer || b.customerName || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(tot), paid: paid, bal: notRec ? 0 : bal, status: label, open: open, overdue: !!od, days: od ? daysBetween(due, tdy) : 0, rep: b.salesPerson || '', branch: br, cur: b.currency || 'KES', lpo: b.lpo || '', orderId: String(b.sourceOrderId || ''), items: items };
+      var rec = { id: String(b.id), no: b.invoiceNumber || b.id, date: date, due: due, customer: b.customer || b.customerName || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(tot), paid: paid, bal: notRec ? 0 : bal, status: label, open: open, overdue: !!od, days: od ? daysBetween(due, tdy) : 0, rep: b.salesPerson || '', branch: br, cur: curOf(b), fx: f, lpo: b.lpo || '', orderId: String(b.sourceOrderId || ''), items: items };
       invById[rec.id] = rec; return rec;
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
     var payments = [], seen = {};
     arr('customerPayments').forEach(function (p) { if (p.receiptId != null) seen[String(p.receiptId)] = 1; });
-    function addPay(p, id) { var inv = p.invoiceId != null ? invById[String(p.invoiceId)] : null, ct = find(p.customerId, p.customer); if (!ct && inv && inv.ctId) ct = { id: inv.ctId }; payments.push({ id: String(id), date: iso(p.date), customer: p.customer || (inv && inv.customer) || '', ctId: ct ? ct.id : '', amount: r2(num(p.amount)), method: p.method || p.paymentMethod || '', ref: p.reference || p.ref || '', bank: p.bank || '', inv: inv ? inv.no : (p.openingBalance ? 'Opening balance' : (p.invoiceNumber || '')), rep: inv ? inv.rep : '', branch: inv ? inv.branch : '' }); }
+    function addPay(p, id) { var inv = p.invoiceId != null ? invById[String(p.invoiceId)] : null, ct = find(p.customerId, p.customer); if (!ct && inv && inv.ctId) ct = { id: inv.ctId }; payments.push({ id: String(id), date: iso(p.date), customer: p.customer || (inv && inv.customer) || '', ctId: ct ? ct.id : '', amount: r2(num(p.amount) * (p.currency || p.transactionCurrency ? rateOf(p) : (inv ? inv.fx : 1))), method: p.method || p.paymentMethod || '', ref: p.reference || p.ref || '', bank: p.bank || '', inv: inv ? inv.no : (p.openingBalance ? 'Opening balance' : (p.invoiceNumber || '')), rep: inv ? inv.rep : '', branch: inv ? inv.branch : '' }); }
     arr('customerPayments').forEach(function (p) { addPay(p, p.id); });
     arr('receipts').forEach(function (r) { if (!seen[String(r.id)]) addPay(r, r.receiptNumber || r.id); });
     payments.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
     var appBy = {}; arr('creditNoteApplications').forEach(function (a) { var k = low(a.creditNoteNumber || a.creditNumber || a.creditNoteId); appBy[k] = (appBy[k] || 0) + num(a.amount); });
     var credits = arr('creditNotes').map(function (c) {
-      var no = c.creditNumber || c.number || c.creditNoteNumber || c.id, tot = r2(num(c.totalKES != null && c.totalKES !== '' ? c.totalKES : c.total)), applied = r2(appBy[low(no)] || 0), ref = 0;
-      if (c.refundAmount != null && c.refundAmount !== '') ref = num(c.refundAmount); else if (typeof c.refunded === 'number') ref = c.refunded; else if (c.refunded === true || /refund/i.test(c.status || '')) ref = Math.max(tot - applied, 0);
+      var no = c.creditNumber || c.number || c.creditNoteNumber || c.id, cfx = rateOf(c), cdoc = num(c.total), ckes = num(c.totalKES);
+      if (cfx !== 1 && Math.abs(ckes - cdoc) < 0.01) ckes = 0;
+      var tot = r2(ckes > 0 ? ckes : cdoc * cfx), applied = r2((appBy[low(no)] || 0) * cfx), ref = 0;
+      if (c.refundAmount != null && c.refundAmount !== '') ref = num(c.refundAmount) * cfx; else if (typeof c.refunded === 'number') ref = c.refunded * cfx; else if (c.refunded === true || /refund/i.test(c.status || '')) ref = Math.max(tot - applied, 0);
       var un = Math.max(r2(tot - applied - ref), 0), ct = find(c.customerId, c.customer);
       return { id: String(c.id), no: no, date: iso(c.date), customer: c.customer || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', inv: c.invoiceNumber || '', total: tot, applied: applied, refunded: r2(ref), unapplied: un, status: un <= 0.005 ? (ref > 0 && applied <= 0 ? 'Refunded' : 'Applied') : (applied > 0 ? 'Partly applied' : 'Open'), reason: c.reason || c.notes || '' };
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
     var orders = arr('orders').map(function (o) {
       var ct = find(o.customerId, o.customerName || o.customer), st = o.status || '';
-      return { id: String(o.id), no: o.number || o.orderNumber || o.id, date: iso(o.date), due: iso(o.dueDate), customer: o.customerName || o.customer || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(num(o.total)), status: o.converted ? 'Invoiced' : (st || 'Open'), rawStatus: st, converted: !!o.converted, quoteNo: o.sourceQuoteNumber || '', items: itemsOf(o.items) };
+      return { id: String(o.id), no: o.number || o.orderNumber || o.id, date: iso(o.date), due: iso(o.dueDate), customer: o.customerName || o.customer || (ct ? cname(ct) : ''), ctId: ct ? ct.id : '', total: r2(num(o.total) * rateOf(o)), status: o.converted ? 'Invoiced' : (st || 'Open'), rawStatus: st, converted: !!o.converted, quoteNo: o.sourceQuoteNumber || '', items: itemsOf(o.items) };
     }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
 
     /* rep + branch per customer */
@@ -137,21 +151,27 @@
     list.forEach(function (b) {
       var no = b.quoteNumber || b.number || b.id; if (!no) return; seenNo[no] = (seenNo[no] || 0) + 1; var key = 'bkq:' + no + (seenNo[no] > 1 ? '#' + seenNo[no] : ''); keep[key] = 1;
       var ct = (b.customerId != null && byBid[String(b.customerId)]) || byName[low(b.customer || b.customerName)] || null;
+      var fx = rateOf(b), cur = curOf(b);
       var its = (b.items || []).map(function (i) {
         var qty = num(i.qty != null ? i.qty : (i.quantity != null ? i.quantity : 1)) || 1, price = num(i.price != null ? i.price : (i.rate != null ? i.rate : i.unitPrice));
         if (!price && (i.amount != null || i.total != null)) price = num(i.amount != null ? i.amount : i.total) / qty;
-        var o = { desc: i.desc || i.description || i.product || i.name || i.item || 'Item', qty: qty, price: r2(price), discount: num(i.discount) };
+        var o = { desc: i.desc || i.description || i.product || i.name || i.item || 'Item', qty: qty, price: r2(price * fx), discount: num(i.discount) };
         if (low(i.category) === 'exempt') o.taxRate = 0; else if (i.vatRate != null && i.vatRate !== '') o.taxRate = num(i.vatRate);
         return o;
       });
-      var sub = its.reduce(function (s, i) { return s + i.qty * i.price * (1 - i.discount / 100); }, 0), vat = num(b.vat), taxRate;
+      var sub = its.reduce(function (s, i) { return s + i.qty * i.price * (1 - i.discount / 100); }, 0), vat = num(b.vat) * fx, taxRate;
       if (vat > 0 && sub > 0) taxRate = r2(vat / sub * 100); else { var f = its.filter(function (i) { return i.taxRate != null; })[0]; taxRate = f ? f.taxRate : num((d.settings || {}).taxRate); }
       var vu = String(b.validity || b.validUntil || b.expiry || ''), valid = /^\d{4}-\d{2}-\d{2}/.test(vu) ? vu.slice(0, 10) : (num(vu) > 0 ? addDays(iso(b.date), num(vu)) : '');
-      var s = low(b.status), status = /convert|accept|won|approved/.test(s) ? 'Accepted' : /declin|reject|lost|cancel|void/.test(s) ? 'Declined' : /expire/.test(s) ? 'Expired' : /sent|post|issued|email|shared/.test(s) ? 'Sent' : 'Draft';
-      var rec = { number: String(no), account: ct ? (ct.account || '') : '', contact: ct ? ct.id : '', customerName: ct ? cname(ct) : (b.customer || b.customerName || ''), date: iso(b.date) || today(), validUntil: valid, taxRate: taxRate, status: status, items: its, notes: b.notes || '', booksTotal: r2(num(b.total)) }, hh = h(rec);
+      var s = low(b.status), status = /convert|accept|won|approved/.test(s) ? 'Accepted' : /declin|reject|lost|cancel|void/.test(s) ? 'Declined' : /expire/.test(s) ? 'Expired' : /draft/.test(s) ? 'Draft' : 'Sent';
+      var rec = { number: String(no), account: ct ? (ct.account || '') : '', contact: ct ? ct.id : '', customerName: ct ? cname(ct) : (b.customer || b.customerName || ''), date: iso(b.date) || today(), validUntil: valid, taxRate: taxRate, status: status, items: its, notes: [b.notes || '', cur !== 'KES' ? 'Quoted in Books as ' + cur + ' ' + num(b.total).toLocaleString('en-KE') + ' at KSh ' + fx + ' per ' + cur + '.' : ''].filter(Boolean).join(' '), currency: cur, booksTotal: r2(num(b.total) * fx) }, hh = h(rec);
       var q = d.quotes.filter(function (x) { return x.bk === key; })[0];
       if (!q) { d.quotes.push(Object.assign({ id: 'qt_bk' + hx(key).slice(0, 8), deal: '', owner: ownerFor(ct ? rep[ct.id] : '') || (ct && ct.owner) || (user() || {}).name || '', terms: 'Payment due within 30 days of acceptance.', bk: key, _bkh: hh, source: 'Acacia Books' }, rec)); ch = true; }
-      else if (q._bkh !== hh) { Object.assign(q, rec); q._bkh = hh; ch = true; }
+      else if (q._bkh !== hh) {
+        var was = q.booksTotal;
+        Object.assign(q, rec); q._bkh = hh; ch = true;
+        /* leads made from this quotation follow the new figure, unless someone changed it by hand */
+        (d.leads || []).forEach(function (l) { if (l.bkQuote === rec.number && num(l.revenue) === num(was)) l.revenue = rec.booksTotal; });
+      }
     });
     if (have) { var n0 = d.quotes.length; d.quotes = d.quotes.filter(function (q) { return !q.bk || keep[q.bk] || q.deal; }); if (d.quotes.length !== n0) ch = true; }
     return ch;

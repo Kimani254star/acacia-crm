@@ -1,4 +1,4 @@
-/* acacia-dashboard.js - the CRM Dashboard (greeting header, lime pipeline card, light cards, dark stage panel), sidebar icons + Quick Actions, and the Acacia AI Sales Assistant.
+/* acacia-dashboard.js (v3 executive layout) - the CRM Dashboard (greeting header, lime pipeline card, light cards, dark stage panel), sidebar icons + Quick Actions, and the Acacia AI Sales Assistant.
    Loaded after script.js and the other CRM scripts. Replaces renderDashboard only; every other page is untouched.
    All numbers come from the company's own CRM data (DB). The assistant answers from that data, on this device. */
 (function () {
@@ -133,106 +133,241 @@
     return Object.keys(set);
   }
 
-  /* ---------- the dashboard ---------- */
+  /* ---------- executive dashboard v3 (matches the "Executive Dashboard" reference) ---------- */
+  var UI = { rev: 'monthly', deals: 'risk', act: 'up' };
+  function S_() { if (typeof DB !== 'undefined' && DB && !DB.settings) DB.settings = {}; return (DB && DB.settings) || {}; }
+  function usdRate() { var r = Number(S_().usdRate || 0); return r > 0 ? r : 0; }
+  function cc() { return (P.usd && usdRate()) ? 'USD' : cur(); }
+  function cv(n) { return (P.usd && usdRate()) ? num(n) / usdRate() : num(n); }
+  function mny(n) { return '<span class="dz-cu">' + E(cc()) + '</span>' + ffmt(cv(n)); }
+  function fm(n) { return cc() + ' ' + ffmt(cv(n)); }
+  function daysBetween(a, b) { if (!a || !b) return 0; return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
+  function addDays(s, n) { var d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d); }
+  function avg(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : 0; }
+  function dealAge(d, T) { return Math.max(0, daysBetween(d.stageChangedAt || d.created || T, T)); }
+  function contactOf(d) { var c = (DB.contacts || []).find(function (x) { return x.id === d.contact; }), a = (DB.accounts || []).find(function (x) { return x.id === d.account; }); return { c: c, a: a, phone: (c && (c.mobile || c.phone)) || (a && a.phone) || '', email: (c && c.email) || (a && a.email) || '' }; }
+
+  function riskOf(d, T) {
+    var out = [], age = dealAge(d, T), hasAct = (DB.activities || []).some(function (a) { return a.related === d.id && !a.done; });
+    if (d.closing && d.closing < T) out.push({ lv: 'hi', t: daysBetween(d.closing, T) + ' days past close date' });
+    if (age >= 14) out.push({ lv: age >= 21 ? 'hi' : 'md', t: (age >= 21 ? age + ' days in stage' : 'Stale ' + age + ' days in stage') });
+    if (!d.nextStep && !hasAct) out.push({ lv: 'md', t: 'No next step' });
+    if (d.closing && d.closing >= T && daysBetween(T, d.closing) <= 7) out.push({ lv: 'md', t: 'Closes in ' + daysBetween(T, d.closing) + ' days' });
+    return out;
+  }
+  function ring(p) { p = Math.max(0, Math.min(100, num(p))); var c = p >= 60 ? '#2e9e47' : p >= 40 ? '#e0a100' : '#d4472f'; return '<span class="dz-ring" style="--p:' + p + ';--c:' + c + '"><b>' + Math.round(p) + '%</b></span>'; }
+
+  /* revenue timeline: past buckets are actual revenue, future buckets are the probability-weighted forecast */
+  function timeline(revD, openD, R, T) {
+    var future = R.e >= T, extra = future ? Math.max(7, Math.min(21, Math.round(R.n * 0.3))) : 0, N = R.n + extra, B = Math.min(N, 36), span = N / B, start = R.s;
+    var cur_ = new Array(B).fill(0), prev = new Array(B).fill(0), fc = new Array(B).fill(0), top = new Array(B).fill(null);
+    var idx = function (d, from) { var k = daysBetween(from, d); return (k < 0 || k >= N) ? -1 : Math.min(B - 1, Math.floor(k / span)); };
+    revD.forEach(function (d) {
+      var dt = d.closing; if (!dt) return;
+      var i = idx(dt, start); if (i >= 0 && dt <= R.e && dt <= T) { cur_[i] += num(d.amount); if (!top[i] || num(d.amount) > num(top[i].amount)) top[i] = d; }
+      var j = idx(dt, R.ps); if (j >= 0 && dt <= R.pe) prev[j] += num(d.amount);
+    });
+    if (future) openD.forEach(function (d) { if (!d.closing || d.closing <= T) return; var i = idx(d.closing, start); if (i >= 0) fc[i] += num(d.amount) * num(d.probability) / 100; });
+    var lastActual = Math.min(B - 1, Math.floor(Math.min(daysBetween(start, T), R.n - 1) / span));
+    var labels = []; for (var i = 0; i < B; i++) { var a = addDays(start, Math.floor(i * span)), b = addDays(start, Math.min(N - 1, Math.floor((i + 1) * span) - 1)); labels.push({ a: a, b: b }); }
+    return { B: B, N: N, span: span, cur: cur_, prev: prev, fc: fc, top: top, last: lastActual, labels: labels, future: future, extra: extra, fcStart: future ? Math.min(B - 1, lastActual) : B };
+  }
+
+  function revChart2(TL, R, tgt, mode) {
+    var B = TL.B, W = 760, H = 300, L = 46, Bm = 30, Tp = 22, RR = 16, pw = W - L - RR, ph = H - Bm - Tp;
+    var cum = mode === 'cum', cu = TL.cur.slice(0, TL.last + 1), pv = TL.prev.slice(), fcv = TL.fc.slice();
+    if (cum) { var s = 0; cu = cu.map(function (v) { return s += v; }); s = 0; pv = pv.map(function (v) { return s += v; }); var base = cu.length ? cu[cu.length - 1] : 0; s = base; fcv = fcv.map(function (v, i) { if (i < TL.fcStart) return null; s += v; return s; }); }
+    else { fcv = fcv.map(function (v, i) { return i < TL.fcStart ? null : v; }); }
+    var tl = tgt ? (cum ? tgt : tgt * TL.span / 30) : 0;
+    var all = cu.concat(pv, fcv.filter(function (x) { return x !== null; }), tl ? [tl] : [], [1]), raw = Math.max.apply(null, all);
+    var step = Math.pow(10, Math.floor(Math.log10(raw / 4 || 1))), mx = Math.ceil(raw / 4 / step) * step * 4;
+    var X = function (i) { return L + (B === 1 ? 0 : i * pw / (B - 1)); }, Y = function (v) { return Tp + ph - ph * v / mx; };
+    var g = ''; for (var t = 0; t <= 4; t++) { var y = Tp + ph - ph * t / 4; g += '<line x1="' + L + '" x2="' + (W - RR) + '" y1="' + y + '" y2="' + y + '" class="dz-gl"/><text x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end" class="dz-ax">' + kfmt(cv(mx * t / 4)) + '</text>'; }
+    var every = Math.ceil(B / 6), lab = '', fmtL = function (d) { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+    for (var i = 0; i < B; i++) if (i % every === 0) lab += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle" class="dz-ax">' + fmtL(TL.labels[i].a) + '</text>';
+    var pc = cu.map(function (v, i) { return [X(i), Y(v)]; }), pp = pv.map(function (v, i) { return [X(i), Y(v)]; }), out = g + lab, pk = 0; TL.cur.slice(0, TL.last + 1).forEach(function (x, i) { if (x > TL.cur[pk]) pk = i; });
+    window.__dzRev = { pc: pc, v: cu, top: TL.top, labels: TL.labels, peak: pk, W: W, H: H };
+    if (tl) out += '<line x1="' + L + '" x2="' + (W - RR) + '" y1="' + Y(tl) + '" y2="' + Y(tl) + '" class="dz-tgt"/><text x="' + (L + 6) + '" y="' + (Y(tl) - 6) + '" class="dz-tl">' + (cum ? 'Target' : 'Target pace') + ': ' + E(cc()) + ' ' + ffmt(cv(tl)) + '</text>';
+    if (TL.future && TL.fcStart < B) {
+      var fx = X(TL.fcStart), pts = []; for (var k = TL.fcStart; k < B; k++) pts.push([X(k), Y(fcv[k] || 0)]);
+      if (cum && pc.length) pts.unshift(pc[pc.length - 1]);
+      out += '<rect x="' + fx + '" y="' + Tp + '" width="' + (W - RR - fx) + '" height="' + ph + '" class="dz-cone"/><text x="' + (W - RR - 4) + '" y="' + (Tp + 13) + '" text-anchor="end" class="dz-ax">Forecast cone (' + fmtL(TL.labels[TL.fcStart].a) + ' - ' + fmtL(TL.labels[B - 1].b) + ')</text>' +
+        '<path d="' + smooth(pts) + '" fill="none" class="dz-fc" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/>';
+    }
+    out += '<path d="' + smooth(pp) + '" fill="none" class="dz-prev" stroke-width="1.8" stroke-dasharray="5 5" stroke-linecap="round"/>';
+    if (pc.length > 1) { var curve = smooth(pc); out += '<path d="' + curve + ' L' + pc[pc.length - 1][0].toFixed(1) + ',' + (Tp + ph) + ' L' + pc[0][0].toFixed(1) + ',' + (Tp + ph) + ' Z" fill="url(#dzg)"/><path d="' + curve + '" fill="none" class="dz-cur" stroke-width="2.6" stroke-linecap="round"/>'; }
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="dz-chart" id="dzSvg" role="img" aria-label="Revenue won against previous period, target and forecast"><defs><linearGradient id="dzg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8f135" stop-opacity=".75"/><stop offset="1" stop-color="#c8f135" stop-opacity="0"/></linearGradient></defs>' + out + '<g id="dzMark"></g></svg>';
+  }
+
+  window.dzTip = function (i, pin) {
+    var D = window.__dzRev; if (!D || !D.pc[i]) return; var el = document.getElementById('dzTip'), mk = document.getElementById('dzMark'), svg = document.getElementById('dzSvg'); if (!el || !mk || !svg) return;
+    var p = D.pc[i], d = D.top[i], lb = D.labels[i], f = function (s) { return new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+    mk.innerHTML = '<line x1="' + p[0] + '" x2="' + p[0] + '" y1="22" y2="' + (p[1]) + '" class="dz-vl"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="6" fill="#c8f135" class="dz-dot" stroke-width="2.5"/>';
+    el.innerHTML = '<b>' + (lb.a === lb.b ? f(lb.a) : f(lb.a) + ' - ' + f(lb.b)) + (D.peak === i ? ' Peak' : '') + ': ' + E(fm(D.v[i])) + '</b>' + (d ? '<span>Deal: ' + E(d.name) + ' (Closed-Won)</span><span>Owner: ' + E(d.owner || '—') + '</span>' : '<span>No closed deals in this window</span>') + '<em>Click to inspect details</em>';
+    var r = svg.getBoundingClientRect(), x = p[0] / D.W * r.width, y = p[1] / D.H * r.height; el.style.left = Math.max(8, Math.min(r.width - 220, x - 110)) + 'px'; el.style.top = Math.max(4, y + 14) + 'px'; el.classList.add('on');
+  };
+  function wireChart(TL) {
+    var svg = document.getElementById('dzSvg'), D = window.__dzRev; if (!svg || !D) return;
+    svg.addEventListener('mousemove', function (e) { var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * D.W, best = 0, bd = 1e9; D.pc.forEach(function (p, i) { var dd = Math.abs(p[0] - x); if (dd < bd) { bd = dd; best = i; } }); window.dzTip(best); });
+    svg.addEventListener('click', function () { goTo('deals'); });
+    if (D.pc.length && D.v.some(function (x) { return x > 0; })) window.dzTip(D.peak);
+  }
+
   function renderDash(c) {
     var R = range(), T = todayS();
     var deals = sc(DB.deals), leads = sc(DB.leads), acts = sc(DB.activities);
-    var openD = deals.filter(open), wonD = deals.filter(won);
+    var openD = deals.filter(open), wonD = deals.filter(won), lostD = deals.filter(function (d) { return d.stage === 'Closed Lost'; });
     var BR = booksRev(), revD = BR ? BR.records.map(asWon) : wonD, fromBooks = !!BR;
     var sum = function (a) { return a.reduce(function (s, d) { return s + num(d.amount); }, 0); };
     var wt = function (d) { return num(d.amount) * num(d.probability) / 100; };
     var wIn = wonD.filter(function (d) { return inR(d.closing, R.s, R.e); }), wPrev = wonD.filter(function (d) { return inR(d.closing, R.ps, R.pe); });
     var rIn = revD.filter(function (d) { return inR(d.closing, R.s, R.e); }), rPrev = revD.filter(function (d) { return inR(d.closing, R.ps, R.pe); });
-    var collIn = BR ? BR.collected.filter(function (p) { return inR(p.date, R.s, R.e); }).reduce(function (s, p) { return s + num(p.amount); }, 0) : 0;
     var lIn = leads.filter(function (l) { return inR(l.created, R.s, R.e); }).length, lPrev = leads.filter(function (l) { return inR(l.created, R.ps, R.pe); }).length;
     var oIn = openD.filter(function (d) { return inR(d.created, R.s, R.e); }), oPrev = openD.filter(function (d) { return inR(d.created, R.ps, R.pe); });
     var exp = openD.reduce(function (s, d) { return s + wt(d); }, 0);
     var eIn = oIn.reduce(function (s, d) { return s + wt(d); }, 0), ePrev = oPrev.reduce(function (s, d) { return s + wt(d); }, 0);
-    var vs = 'vs previous period';
-    var label = P.key === 'custom' && P.from && P.to ? 'from ' + fmtDate(P.from) + ' to ' + fmtDate(P.to) : P.key === 'all' ? 'across all time' : '(' + pLabel(P.key).toLowerCase() + ': ' + fmtDate(R.s) + ' to ' + fmtDate(R.e) + ')';
     var user = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) || {};
-    var first = String(user.name || '').trim().split(/\s+/)[0] || 'there', co = user.company || 'Acacia';
+    var first = String(user.name || '').trim().split(/\s+/)[0] || 'there', co = user.company || (S_().companyName) || 'Acacia';
     var hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     var dstr = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    var canDeal = true, canAct = true; try { canDeal = canManage('deals'); canAct = canManage('activities'); } catch (e) {}
 
-    var money = function (n) { return '<span class="dz-cu">' + E(cur()) + '</span>' + ffmt(n); };
+    /* ---- numbers shared by several cards ---- */
+    var closedIn = wIn.length + lostD.filter(function (d) { return inR(d.closing, R.s, R.e); }).length;
+    var winRate = closedIn ? Math.round(wIn.length / closedIn * 1000) / 10 : (wonD.length + lostD.length ? Math.round(wonD.length / (wonD.length + lostD.length) * 1000) / 10 : 0);
+    var cyc = avg(wonD.filter(function (d) { return d.created && d.closing; }).map(function (d) { return Math.max(0, daysBetween(d.created, d.closing)); }));
+    var cycTarget = Number(S_().salesCycleTarget || 30), velDelta = cyc ? Math.round(cyc - cycTarget) : 0;
+    var overdueA = acts.filter(function (a) { return !a.done && a.due && a.due < T; }), openA = acts.filter(function (a) { return !a.done; });
+    var sla = openA.length ? Math.round((1 - overdueA.length / openA.length) * 100) : 100;
+    var risky = openD.map(function (d) { return { d: d, r: riskOf(d, T) }; }).filter(function (x) { return x.r.length; });
+    var riskShare = openD.length ? risky.length / openD.length : 0;
+    var health = !openD.length ? 'No open deals' : riskShare <= 0.25 ? 'Healthy' : riskShare <= 0.5 ? 'Needs attention' : 'At risk', hcls = health === 'Healthy' ? 'ok' : health === 'Needs attention' ? 'md' : health === 'At risk' ? 'hi' : '';
+    var acted = openD.filter(function (d) { return d.nextStep || acts.some(function (a) { return a.related === d.id && !a.done; }); }).length, actionRate = openD.length ? Math.round(acted / openD.length * 100) : 0;
+    var vsv = '';
+    var strip = '<div class="dz-strip"><span>Pipeline Health: <b class="h-' + hcls + '">' + health + '</b></span><i></i><span><b>' + actionRate + '%</b> Action Rate</span><i></i><span><b>' + openD.length + '</b> Open Deals</span><i></i><span>Avg. Win Rate <b>' + winRate + '%</b></span><i></i><span>Velocity <b>' + (cyc ? (velDelta > 0 ? '+' : '') + velDelta + 'd' : '—') + '</b> vs ' + cycTarget + 'd target</span><i></i><span>SLA Status: <b class="h-' + (sla >= 90 ? 'ok' : sla >= 70 ? 'md' : 'hi') + '">' + sla + '% ' + (sla >= 90 ? 'Compliant' : 'Compliant') + '</b> (' + overdueA.length + ' Breach)</span></div>';
+
+    /* ---- KPI row ---- */
     var kpi = function (o) {
-      return '<div class="dz-kpi' + (o.lime ? ' lime' : '') + '"><div class="dz-kh"><span class="dz-ic"><i class="fa-solid fa-' + o.icon + '"></i></span><span class="dz-kl">' + o.label + '</span><button class="dz-go" aria-label="Open ' + o.label + '" onclick="goTo(\'' + o.go + '\')"><i class="fa-solid fa-arrow-up"></i></button></div><div class="dz-kv">' + o.value + '</div><div class="dz-kf">' + o.chip + '<small>' + o.sub + '</small></div>' + o.spark + '</div>';
+      return '<div class="dz-kpi' + (o.lime ? ' lime' : '') + '"><div class="dz-kh"><span class="dz-ic"><i class="fa-solid fa-' + o.icon + '"></i></span><span class="dz-kl">' + o.label + '</span></div><div class="dz-kmid"><div class="dz-kv">' + o.value + '</div>' + o.spark + '</div><div class="dz-kf">' + o.chip + '<small>' + o.sub + '</small><button class="dz-go" aria-label="Open ' + o.label + '" onclick="goTo(\'' + o.go + '\')"><i class="fa-solid fa-arrow-up"></i></button></div></div>';
     };
     var kpis = '<div class="dz-kpis">' +
-      kpi({ lime: 1, icon: 'sack-dollar', label: 'Open pipeline', go: 'pipeline', value: money(sum(openD)), chip: chip(sum(oIn), sum(oPrev)), sub: openD.length + ' open deals', spark: spark(openD, function (d) { return d.created; }, function (d) { return num(d.amount); }, R, '#111') }) +
-      kpi({ icon: 'trophy', label: 'Deals won', go: 'deals', value: String(wIn.length), chip: chip(wIn.length, wPrev.length), sub: money(sum(rIn)) + (fromBooks ? ' invoiced in Books' : ' closed'), spark: spark(wonD, function (d) { return d.closing; }, function () { return 1; }, R, '#2e9e47') }) +
-      kpi({ icon: 'user-plus', label: 'New leads', go: 'leads', value: lIn.toLocaleString('en-KE'), chip: chip(lIn, lPrev), sub: leads.length + ' in total', spark: spark(leads, function (l) { return l.created; }, function () { return 1; }, R, '#2f80ed') }) +
-      kpi({ icon: 'chart-line', label: 'Expected revenue', go: 'forecast', value: money(exp), chip: chip(eIn, ePrev), sub: 'weighted by probability', spark: spark(openD, function (d) { return d.created; }, wt, R, '#8e44ad') }) + '</div>';
+      kpi({ lime: 1, icon: 'arrow-trend-up', label: 'Open pipeline', go: 'pipeline', value: mny(sum(openD)), chip: chip(sum(oIn), sum(oPrev)), sub: openD.length + ' active deals', spark: spark(openD, function (d) { return d.created; }, function (d) { return num(d.amount); }, R, '#111') }) +
+      kpi({ icon: 'trophy', label: 'Deals won', go: 'deals', value: String(wIn.length), chip: chip(wIn.length, wPrev.length), sub: 'vs. target', spark: spark(wonD, function (d) { return d.closing; }, function () { return 1; }, R, '#2e9e47') }) +
+      kpi({ icon: 'user-group', label: 'New leads', go: 'leads', value: lIn.toLocaleString('en-KE'), chip: chip(lIn, lPrev), sub: leads.length + ' leads in total', spark: spark(leads, function (l) { return l.created; }, function () { return 1; }, R, '#2e9e47') }) +
+      kpi({ icon: 'chart-line', label: 'Expected revenue', go: 'forecast', value: mny(exp), chip: chip(eIn, ePrev), sub: 'weighted by probability', spark: spark(openD, function (d) { return d.created; }, wt, R, '#2e9e47') }) + '</div>';
 
-    var wTot = sum(rIn), wPT = sum(rPrev);
-    var rev = card('Revenue won', '<b class="dz-big">' + money(wTot) + '</b> ' + chip(wTot, wPT) + (fromBooks ? ' <small class="dz-src">Books invoices less credit notes · collected ' + money(collIn) + '</small>' : '') + ' <span class="dz-key"><i class="cur"></i>This period <i class="prev"></i>Previous</span>', ['analytics', 'Open analytics'], revChart(revD, R), 'rev');
+    /* ---- Revenue won ---- */
+    var monthlyT = Number(S_().monthlyTarget || 0), months = Math.max(1, R.n / 30), tgt = monthlyT ? monthlyT * months : 0;
+    window.__dzTgt = tgt;
+    var TL = timeline(revD, openD, R, T), mode = UI.rev, wTot = sum(rIn), wPT = sum(rPrev);
+    var rev = '<section class="dz-card rev"><header class="dz-ch"><div><h3>Revenue won</h3><p><b class="dz-big">' + mny(wTot) + '</b> ' + chip(wTot, wPT) + ' <small>vs. prev period</small></p></div><div class="dz-seg" role="group" aria-label="Chart mode"><button class="' + (mode === 'monthly' ? 'on' : '') + '" onclick="dzRev(\'monthly\')">Monthly</button><button class="' + (mode === 'cum' ? 'on' : '') + '" onclick="dzRev(\'cum\')">Cumulative</button></div></header>' +
+      '<div class="dz-legend"><span><i class="l cur"></i>This period</span><span><i class="l prev"></i>Previous</span>' + (tgt ? '<span><i class="l tgt"></i>Target</span>' : '<span class="dz-hint" onclick="goTo(\'targets\')" role="button" tabindex="0">Set a monthly target to see the target line</span>') + (TL.future ? '<span><i class="l fc"></i>Forecast cone</span>' : '') + (fromBooks ? '<span class="dz-src">Books invoices less credit notes</span>' : '') + '</div>' +
+      '<div class="dz-chartwrap">' + revChart2(TL, R, tgt, mode) + '<div class="dz-tt" id="dzTip"></div></div></section>';
 
-    var conv = leads.filter(function (l) { return l.status === 'Converted'; }).length, rate = leads.length ? Math.round(conv / leads.length * 100) : 0;
-    var qualD = openD.filter(function (d) { return G.p.indexOf(d.stage) < 0 && G.n.indexOf(d.stage) < 0; });
+    /* ---- Pipeline by stage ---- */
+    var qualD = openD.filter(function (d) { return d.stage !== 'Proposal' && d.stage !== 'Negotiation'; }), propD = openD.filter(function (d) { return d.stage === 'Proposal'; }), negD = openD.filter(function (d) { return d.stage === 'Negotiation'; });
+    var leadsOpen = leads.filter(function (l) { return l.status !== 'Converted'; }), convL = leads.length - leadsOpen.length;
+    var atOrAfter = [leadsOpen.length + qualD.length + propD.length + negD.length + wonD.length, qualD.length + propD.length + negD.length + wonD.length, propD.length + negD.length + wonD.length, negD.length + wonD.length, wonD.length];
+    var ages = function (a) { return a.length ? Math.round(avg(a.map(function (d) { return dealAge(d, T); }))) : null; };
     var stg = [
-      { n: 'New leads', v: leads.filter(function (l) { return l.status === 'New'; }).length || leads.length, m: '' },
-      { n: 'Qualification', v: qualD.length, m: sum(qualD) },
-      { n: 'Proposal', v: openD.filter(function (d) { return d.stage === 'Proposal'; }).length, m: sum(openD.filter(function (d) { return d.stage === 'Proposal'; })) },
-      { n: 'Negotiation', v: openD.filter(function (d) { return d.stage === 'Negotiation'; }).length, m: sum(openD.filter(function (d) { return d.stage === 'Negotiation'; })) },
-      { n: 'Won', v: wonD.length, m: sum(wonD) }
+      { n: 'Lead', v: leadsOpen.length, m: 0, age: leadsOpen.length ? Math.round(avg(leadsOpen.map(function (l) { return Math.max(0, daysBetween(l.created || T, T)); }))) : null },
+      { n: 'Qualification', v: qualD.length, m: sum(qualD), age: ages(qualD) },
+      { n: 'Proposal', v: propD.length, m: sum(propD), age: ages(propD) },
+      { n: 'Negotiation', v: negD.length, m: sum(negD), age: ages(negD) },
+      { n: 'Won', v: wonD.length, m: sum(wonD), age: cyc ? Math.round(cyc) : null, won: 1 }
     ];
     var smax = Math.max.apply(null, stg.map(function (x) { return x.v; }).concat([1]));
-    var stages = card('Pipeline by stage', openD.length + ' open · ' + fullc(sum(openD)), ['pipeline', 'Open pipeline'],
-      '<div class="dz-stg">' + stg.map(function (x) { return '<div class="dz-sr"><div class="dz-st"><span>' + x.n + '</span><b>' + x.v + (x.m ? '<small>' + fullc(x.m) + '</small>' : '') + '</b></div><div class="dz-bar"><i style="width:' + (x.v ? Math.max(4, Math.round(x.v / smax * 100)) : 0) + '%"></i></div></div>'; }).join('') + '</div>' +
-      '<div class="dz-conv"><span>Lead conversion</span><b>' + rate + '%</b><small>' + conv + ' of ' + leads.length + ' leads</small></div>', 'dark');
+    var stRows = stg.map(function (x, i) {
+      var convp = i < 4 && atOrAfter[i] ? Math.round(atOrAfter[i + 1] / atOrAfter[i] * 100) : null;
+      var pill = x.won ? (x.age != null ? 'avg ' + x.age + ' days to close' : '—') : ((convp != null ? convp + '% conv.' : '— conv.') + ' · ' + (x.age != null ? 'avg ' + x.age + (x.age === 1 ? ' day' : ' days') : '—'));
+      return '<div class="dz-sr"><div class="dz-st"><span>' + x.n + '</span><b>' + x.v + (x.m ? '<small>' + fm(x.m) + '</small>' : '') + '</b></div><div class="dz-bar"><i style="width:' + (x.v ? Math.max(6, Math.round(x.v / smax * 100)) : 0) + '%"></i><em class="pill">' + pill + '</em></div></div>';
+    }).join('');
+    var l2w = atOrAfter[0] ? Math.round(wonD.length / atOrAfter[0] * 1000) / 10 : 0, convR = leads.length ? Math.round(convL / leads.length * 100) : 0;
+    var stages = '<section class="dz-card dark stg"><header class="dz-ch"><div><h3>Pipeline by stage</h3><p>' + openD.length + ' open deals · ' + fm(sum(openD)) + '</p></div><button class="dz-go" aria-label="Open pipeline" onclick="goTo(\'pipeline\')"><i class="fa-solid fa-arrow-up"></i></button></header><div class="dz-stg">' + stRows + '</div><div class="dz-conv"><span>Overall Lead-to-Won Velocity: <b>' + l2w + '%</b>' + (cyc ? ' (Avg. ' + Math.round(cyc) + ' days)' : '') + '</span><small>Conversion: ' + convR + '% (' + convL + ' of ' + leads.length + ' leads)</small></div></section>';
 
-    var done = acts.slice().sort(function (a, b) { return String(b.due || '').localeCompare(String(a.due || '')); }).filter(function (a) { return a.due <= T; }).slice(0, 5);
-    var ra = card('Recent activity', 'Calls, meetings and tasks', ['tasks', 'View all'], done.length ? done.map(function (a) {
-      return '<div class="dz-row"><span class="dz-ri"><i class="fa-solid fa-' + kindIcon(a.kind) + '"></i></span><div class="dz-rm"><b>' + E(a.title) + '</b><small>' + E(a.owner || '—') + ' · ' + when(a.due) + '</small></div><span class="dz-tag k' + E(a.kind) + '">' + E(a.kind || 'Task') + '</span></div>';
-    }).join('') : '<div class="dz-empty">No recent activity yet.</div>');
+    /* ---- Deals (tabs) ---- */
+    var soon = openD.filter(function (d) { return d.closing && d.closing >= T && daysBetween(T, d.closing) <= 14; }).sort(function (a, b) { return a.closing.localeCompare(b.closing); });
+    var sets = { risk: risky.sort(function (a, b) { return num(b.d.amount) - num(a.d.amount); }).map(function (x) { return { d: x.d, r: x.r }; }), top: openD.slice().sort(function (a, b) { return num(b.amount) - num(a.amount); }).map(function (d) { return { d: d, r: riskOf(d, T) }; }), soon: soon.map(function (d) { return { d: d, r: riskOf(d, T) }; }) };
+    var dTabs = [['risk', 'At Risk'], ['top', 'Top Value'], ['soon', 'Closing Soon']];
+    var dRows = sets[UI.deals].slice(0, 4).map(function (x) {
+      var d = x.d, k = contactOf(d), fl = x.r[0], pr = num(d.probability), nm_ = String(d.name || '?');
+      var act = function (ic, href, lbl, fn) { return '<a class="dz-ia" ' + (href ? 'href="' + href + '"' : 'href="#" onclick="' + fn + ';return false"') + ' aria-label="' + lbl + '" title="' + lbl + '"><i class="fa-solid fa-' + ic + '"></i></a>'; };
+      return '<div class="dz-deal"><div class="dz-dm" ' + rb('goTo(\'deal-detail\',{type:\'deal\',id:\'' + E(d.id) + '\'})') + '>' + ring(pr) + '<span class="dz-letter">' + E(nm_.charAt(0).toUpperCase()) + '</span><div class="dz-rm"><b>' + E(nm_) + '</b><small>' + E(d.stage || 'Open') + (fl ? ' <span class="dz-flag ' + fl.lv + '"><i class="fa-solid fa-triangle-exclamation"></i> ' + E(fl.t) + '</span>' : '') + '</small></div></div><div class="dz-da"><b>' + fm(d.amount) + '</b><span>' + act('phone', k.phone ? 'tel:' + E(k.phone) : '', 'Call', 'goTo(\'deal-detail\',{type:\'deal\',id:\'' + E(d.id) + '\'})') + act('envelope', k.email ? 'mailto:' + E(k.email) : '', 'Email', 'goTo(\'deal-detail\',{type:\'deal\',id:\'' + E(d.id) + '\'})') + (canDeal ? act('pen-to-square', '', 'Edit deal', 'openDealForm(\'' + E(d.id) + '\')') : '') + '</span></div></div>';
+    }).join('') || '<div class="dz-empty">' + (UI.deals === 'risk' ? 'No deals at risk. Nice work.' : 'No deals to show.') + '</div>';
+    var dealsCard = '<section class="dz-card"><header class="dz-ch"><div><h3>Deals</h3></div><button class="dz-go" aria-label="Open deals" onclick="goTo(\'deals\')"><i class="fa-solid fa-arrow-up"></i></button></header><div class="dz-tabs" role="tablist">' + dTabs.map(function (t) { return '<button role="tab" aria-selected="' + (UI.deals === t[0]) + '" class="' + (UI.deals === t[0] ? 'on' : '') + '" onclick="dzTab(\'deals\',\'' + t[0] + '\')">' + t[1] + (t[0] === 'risk' ? ' (' + sets.risk.length + ')' : '') + '</button>'; }).join('') + '</div>' + dRows + '</section>';
 
-    var fu = acts.filter(function (a) { return !a.done; }).map(function (a) { return { d: a.due, t: a.title, k: a.kind, go: a.kind === 'Call' ? 'calls' : a.kind === 'Meeting' ? 'meetings' : 'tasks' }; });
-    leads.filter(function (l) { return l.nextFollowup && l.status !== 'Converted'; }).forEach(function (l) { fu.push({ d: l.nextFollowup, t: 'Follow up: ' + (l.company || l.name), k: 'Lead', go: 'leads' }); });
+    /* ---- Activity & follow-ups (tabs) ---- */
+    var fu = openA.filter(function (a) { return !a.due || a.due >= T; }).map(function (a) { return { d: a.due, t: a.title, k: a.kind, who: a.owner, go: a.kind === 'Call' ? 'calls' : a.kind === 'Meeting' ? 'meetings' : 'tasks' }; });
+    leads.filter(function (l) { return l.nextFollowup && l.nextFollowup >= T && l.status !== 'Converted'; }).forEach(function (l) { fu.push({ d: l.nextFollowup, t: 'Follow up: ' + (l.company || l.name), k: 'Lead', who: l.owner, go: 'leads' }); });
     fu.sort(function (a, b) { return String(a.d || '9999').localeCompare(String(b.d || '9999')); });
-    var fl = card('Upcoming follow-ups', 'What needs a touch next', ['calendar', 'View all'], fu.length ? fu.slice(0, 4).map(function (f) {
-      var dt = f.d ? new Date(f.d + 'T00:00:00') : null, over = f.d && f.d < T;
-      return '<div class="dz-row" ' + rb('goTo(\'' + f.go + '\')') + '><div class="dz-date"><small>' + (dt ? dt.toLocaleDateString('en-GB', { month: 'short' }) : '—') + '</small><b>' + (dt ? dt.getDate() : '') + '</b></div><div class="dz-rm"><b>' + E(f.t) + '</b><small>' + E(f.k || '') + '</small></div><span class="dz-tag ' + (over ? 'over' : f.d === T ? 'today' : 'soon') + '">' + (over ? 'Overdue' : when(f.d)) + '</span></div>';
-    }).join('') : '<div class="dz-empty">Nothing scheduled. Add a task or set a lead follow-up date.</div>');
+    var ov = overdueA.map(function (a) { return { d: a.due, t: a.title, k: a.kind, who: a.owner, go: a.kind === 'Call' ? 'calls' : a.kind === 'Meeting' ? 'meetings' : 'tasks', over: 1 }; }).sort(function (a, b) { return a.d.localeCompare(b.d); });
+    var rc = acts.filter(function (a) { return a.done || (a.due && a.due < T); }).slice().sort(function (a, b) { return String(b.due || '').localeCompare(String(a.due || '')); }).slice(0, 8).map(function (a) { return { d: a.due, t: a.title, k: a.kind, who: a.owner, go: 'tasks', done: !!a.done }; });
+    var aSets = { up: fu, rec: rc, over: ov }, aTabs = [['up', 'Upcoming (' + fu.length + ')'], ['rec', 'Recent'], ['over', 'Overdue (' + ov.length + ')']];
+    var aRows = aSets[UI.act].slice(0, 4).map(function (f, i) {
+      var cls = f.over ? 'red' : (f.d === T ? 'green' : i === 1 ? 'amber' : 'green');
+      var dueTxt = f.over ? 'Due ' + when(f.d) : when(f.d);
+      return '<div class="dz-act" ' + rb('goTo(\'' + f.go + '\')') + '><i class="dz-dotc ' + cls + '"></i><div class="dz-rm"><b>' + (f.over ? '<span class="rd">Overdue:</span> ' : '') + E(f.t) + '</b><small>' + (f.d ? dueTxt + (UI.act === 'up' && f.who ? ' · Assignee: ' + E(f.who) : f.who ? ' · ' + E(f.who) : '') : (f.who ? E(f.who) : '')) + '</small></div></div>';
+    }).join('') || '<div class="dz-empty">' + (UI.act === 'up' ? 'Nothing scheduled. Log a task or set a lead follow-up date.' : UI.act === 'over' ? 'Nothing overdue.' : 'No recent activity yet.') + '</div>';
+    var actBtns = canAct ? '<div class="dz-qrow"><button class="dz-btn sm" onclick="openActivityForm(\'Call\')"><i class="fa-solid fa-plus"></i> Log Call</button><button class="dz-btn sm" onclick="openActivityForm(\'Task\')"><i class="fa-solid fa-plus"></i> Task</button><button class="dz-btn sm" onclick="openActivityForm(\'Email\')"><i class="fa-solid fa-plus"></i> Email</button></div>' : '';
+    var actCard = '<section class="dz-card"><header class="dz-ch"><div><h3>Activity &amp; Follow-ups</h3></div><button class="dz-go" aria-label="Open tasks" onclick="goTo(\'tasks\')"><i class="fa-solid fa-arrow-up"></i></button></header><div class="dz-tabs" role="tablist">' + aTabs.map(function (t) { return '<button role="tab" aria-selected="' + (UI.act === t[0]) + '" class="' + (UI.act === t[0] ? 'on' : '') + '" onclick="dzTab(\'act\',\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>' + actBtns + aRows + '</section>';
 
-    var att = openD.map(function (d) { var why = d.closing && d.closing < T ? 'Past closing date' : d.closing && d.closing <= iso(new Date(Date.now() + 7 * 864e5)) ? 'Closing within 7 days' : ''; return { d: d, why: why }; });
-    var flag = att.filter(function (x) { return x.why; }); if (flag.length < 3) att.filter(function (x) { return !x.why; }).sort(function (a, b) { return num(b.d.amount) - num(a.d.amount); }).slice(0, 3 - flag.length).forEach(function (x) { x.why = 'Largest open deal'; flag.push(x); });
-    flag.sort(function (a, b) { return num(b.d.amount) - num(a.d.amount); });
-    var da = card('Deals needing attention', 'Late, closing soon or largest', ['deals', 'View all'], flag.length ? flag.slice(0, 4).map(function (x) {
-      return '<div class="dz-row" ' + rb('goTo(\'deal-detail\',{type:\'deal\',id:\'' + E(x.d.id) + '\'})') + '><div class="dz-rm"><b>' + E(x.d.name) + '</b><small>' + x.why + '</small></div><div class="dz-rr"><b>' + fullc(x.d.amount) + '</b>' + stagePill(x.d.stage) + '</div></div>';
-    }).join('') : '<div class="dz-empty">No open deals need attention.</div>');
+    /* ---- Quota & forecasting ---- */
+    var qTarget = tgt, qGot = wTot, qPct = qTarget ? Math.round(qGot / qTarget * 1000) / 10 : 0, vel = pct(wTot, wPT);
+    var qLabel = P.key === 'fy' || P.key === 'lfy' ? 'FY' : (P.key === 'qtr' || P.key === 'lqtr') ? 'Quarter' : P.key === 'month' || P.key === 'lmonth' ? 'Monthly' : 'Period';
+    var circ = 2 * Math.PI * 34, dash = Math.min(100, qPct) / 100 * circ;
+    var worst = risky.filter(function (x) { return x.d; }).sort(function (a, b) { return num(b.d.amount) - num(a.d.amount); })[0], insight, action = '', actFn = '';
+    if (worst) { var w = worst.d, ag = dealAge(w, T); insight = '<b>' + E(w.name) + '</b> ' + (ag >= 14 ? 'is stale (' + ag + 'd). ' : 'needs attention (' + E(worst.r[0].t.toLowerCase()) + '). ') + 'Schedule a follow-up to secure ' + E(fm(w.amount)) + '.'; action = 'Apply Action: Draft Follow-up'; actFn = 'dzDraft(\'' + E(w.id) + '\')'; }
+    else if (overdueA.length) { insight = 'You have <b>' + overdueA.length + '</b> overdue ' + (overdueA.length === 1 ? 'activity' : 'activities') + '. Clearing them keeps your SLA at 100%.'; action = 'Review overdue'; actFn = 'dzTab(\'act\',\'over\')'; }
+    else if (qTarget && qPct < 100) { insight = 'You need <b>' + E(fm(qTarget - qGot)) + '</b> more to reach target. Weighted pipeline is <b>' + E(fm(exp)) + '</b>.'; action = 'Open forecast'; actFn = 'goTo(\'forecast\')'; }
+    else { insight = 'Pipeline looks healthy. Keep adding follow-ups for new leads to maintain momentum.'; action = 'Review leads'; actFn = 'goTo(\'leads\')'; }
+    var quota = '<section class="dz-card"><header class="dz-ch"><div><h3>Quota &amp; Forecasting</h3><p>' + (qTarget ? qLabel + ' target' : 'No target set') + '</p></div><button class="dz-go" aria-label="Open targets" onclick="goTo(\'targets\')"><i class="fa-solid fa-arrow-up"></i></button></header>' +
+      '<div class="dz-quota"><svg viewBox="0 0 80 80" class="dz-qr" aria-hidden="true"><circle cx="40" cy="40" r="34" class="bg"/><circle cx="40" cy="40" r="34" class="fg" stroke-dasharray="' + dash.toFixed(1) + ' ' + circ.toFixed(1) + '" transform="rotate(-90 40 40)"/></svg><div>' + (qTarget ? '<b class="dz-qp">' + qPct + '% Reached</b><small>' + fm(qGot) + ' / ' + fm(qTarget) + ' Target</small>' : '<b class="dz-qp">—</b><small>Set a monthly target in Settings or Sales Targets</small><button class="dz-btn sm" onclick="goTo(\'targets\')">Set target</button>') + '</div></div>' +
+      '<div class="dz-trio"><div><small>Win Rate</small><b>' + winRate + '%</b></div><div><small>Avg Cycle</small><b>' + (cyc ? Math.round(cyc) + ' Days' : '—') + '</b></div><div><small>Revenue Velocity</small><b>' + (vel === null ? '—' : (vel > 0 ? '+' : '') + vel + '%') + '</b></div></div>' +
+      '<div class="dz-insight"><i class="fa-solid fa-lightbulb"></i><div><small>Acacia AI Insight</small><p>' + insight + '</p></div></div>' + (action ? '<button class="dz-apply" onclick="' + actFn + '">' + E(action) + '</button>' : '') + '</section>';
 
+    /* ---- Team ---- */
     var people = owners(deals.concat(revD), leads).map(function (o) {
-      var a = sum(revD.filter(function (d) { return d.owner === o && inR(d.closing, R.s, R.e); }));
-      var b = sum(revD.filter(function (d) { return d.owner === o && inR(d.closing, R.ps, R.pe); }));
-      return { o: o, a: a, p: pct(a, b), b: b };
-    }).sort(function (x, y) { return y.a - x.a; }).slice(0, 4);
+      var a = sum(revD.filter(function (d) { return d.owner === o && inR(d.closing, R.s, R.e); })), b = sum(revD.filter(function (d) { return d.owner === o && inR(d.closing, R.ps, R.pe); }));
+      return { o: o, a: a, b: b };
+    }).sort(function (x, y) { return y.a - x.a; }).slice(0, 5);
     var pmax = Math.max.apply(null, people.map(function (p) { return p.a; }).concat([1]));
-    var sp = card('Salesperson performance', (fromBooks ? 'Books revenue in this period' : 'Revenue won in this period'), ['reports', 'View reports'], people.length ? people.map(function (p) {
-      return '<div class="dz-row"><span class="dz-av">' + E(initials(p.o)) + '</span><div class="dz-rm"><b>' + E(p.o) + '</b><div class="dz-bar sm"><i style="width:' + Math.round(p.a / pmax * 100) + '%"></i></div></div><div class="dz-rr"><b>' + fullc(p.a) + '</b>' + chip(p.a, p.b) + '</div></div>';
+    var team = card('Salesperson performance', fromBooks ? 'Books revenue in this period' : 'Revenue won in this period', ['reports', 'View reports'], people.length ? people.map(function (p) {
+      return '<div class="dz-row"><span class="dz-av">' + E(initials(p.o)) + '</span><div class="dz-rm"><b>' + E(p.o) + '</b><div class="dz-bar sm"><i style="width:' + Math.round(p.a / pmax * 100) + '%"></i></div></div><div class="dz-rr"><b>' + fm(p.a) + '</b>' + chip(p.a, p.b) + '</div></div>';
     }).join('') : '<div class="dz-empty">Add deals with owners to see the team leaderboard.</div>');
 
-    var topDeals = openD.slice().sort(function (a, b) { return num(b.amount) - num(a.amount); }).slice(0, 4);
-    var td = card('Top deals', 'Largest opportunities in your pipeline', ['deals', 'View all'], topDeals.length ? topDeals.map(function (d, i) {
-      return '<div class="dz-row"><span class="dz-rank">' + (i + 1) + '</span><div class="dz-rm"><b>' + E(d.name) + '</b><small>' + E(d.stage || 'Open deal') + ' · ' + num(d.probability) + '% probability</small></div><div class="dz-rr"><b>' + fullc(d.amount) + '</b></div></div>';
-    }).join('') : '<div class="dz-empty">Add deals to see your top opportunities.</div>');
-    var forecastCard = card('Revenue forecast', 'Probability-weighted open pipeline', '<span class="dz-tag">Live CRM data</span>', '<div class="dz-forecast-value">' + money(exp) + '</div><p>Estimated revenue across ' + openD.length + ' open deals</p><div class="dz-bar"><i style="width:' + (openD.length ? Math.max(4, Math.min(100, Math.round(openD.reduce(function (s, d) { return s + num(d.probability); }, 0) / openD.length))) : 0) + '%"></i></div><small>Weighted by each deal’s probability</small>', 'forecast');
-    var tip = '<section class="dz-card dz-tip"><span class="dz-bot"><i class="fa-solid fa-lightbulb"></i></span><div><h3>Sales growth tip</h3><p>Keep your pipeline healthy by scheduling follow-ups for new leads and reviewing deals closing soon.</p></div><button class="dz-btn lime" onclick="goTo(\'tasks\')">Review tasks <i class="fa-solid fa-arrow-right"></i></button></section>';
-    var quick = '<section class="dz-card dz-quick"><div class="dz-ch"><h3>Quick Actions</h3><p>Jump straight into your work</p></div><div class="dz-qa-grid"><button onclick="openDealForm()"><i class="fa-solid fa-handshake"></i><span>New Deal</span></button><button onclick="goTo(\'leads\')"><i class="fa-solid fa-user-plus"></i><span>View Leads</span></button><button onclick="goTo(\'tasks\')"><i class="fa-solid fa-list-check"></i><span>New Task</span></button><button onclick="goTo(\'reports\')"><i class="fa-solid fa-chart-column"></i><span>Reports</span></button></div></section>';
-
-    var ai = '<section class="dz-card dz-ai"><span class="dz-bot"><i class="fa-solid fa-wand-magic-sparkles"></i></span><div><h3>Acacia AI sales assistant</h3><p>Ask about overdue follow-ups, deals at risk, top deals or who is leading. Answers come from your own CRM data.</p></div><button class="dz-btn lime" onclick="dxAI()">Ask Acacia AI</button></section>';
-
+    /* ---- header ---- */
+    var rateSet = usdRate() > 0;
     var pills = '<select class="dz-sel" id="dxSel" aria-label="Period" onchange="dxP(this.value)">' + PERIODS.map(function (x) { return '<option value="' + x[0] + '"' + (P.key === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
       '<span class="dz-dates"><input type="date" id="dxFrom" aria-label="From date" value="' + R.s + '" onchange="dxC()"><span>to</span><input type="date" id="dxTo" aria-label="To date" value="' + R.e + '" onchange="dxC()"></span>';
-    var cust = '';
-    var canDeal = true; try { canDeal = canManage('deals'); } catch (e) {}
-    c.innerHTML = '<div class="dz"><div class="dz-head"><div class="dz-hl"><div class="dz-eye"><i></i>' + E(dstr) + ' · ' + openD.length + ' live deals</div><h1>' + greet + ', <em>' + E(first) + '</em></h1><p>Here\'s how the ' + E(co) + ' pipeline is moving ' + label + '.</p></div>' +
-      '<div class="dz-hr"><div class="dz-range" role="group" aria-label="Period">' + pills + '</div><button class="dz-btn" onclick="exportCSV(\'deals\')"><i class="fa-solid fa-download"></i> Export</button>' + (canDeal ? '<button class="dz-btn lime" onclick="openDealForm()"><i class="fa-solid fa-plus"></i> New deal</button>' : '') + '</div></div>' + cust + kpis +
-      '<div class="dz-g a">' + rev + stages + '</div><div class="dz-g b">' + ra + fl + da + '</div><div class="dz-g c">' + sp + ai + '</div><div class="dz-g d">' + td + forecastCard + tip + quick + '</div></div>';
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    c.innerHTML = '<div class="dz"><div class="dz-head"><div class="dz-hl"><div class="dz-eye"><i></i>' + E(dstr) + ' · ' + openD.length + ' live deals</div><h1>' + greet + ', <em>' + E(first) + '</em></h1><p>' + E(co) + ' pipeline · Executive Dashboard</p></div>' +
+      '<div class="dz-hr"><div class="dz-range" role="group" aria-label="Period">' + pills + '</div>' +
+      '<div class="dz-tools"><button class="dz-search" onclick="openPalette()" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i><span>Search or Cmd+K</span></button><button class="dz-btn" onclick="dzCur()" title="' + (rateSet ? 'Show amounts in ' + (P.usd ? cur() : 'USD') : 'Set the KES to USD rate') + '"><span class="' + (!P.usd ? 'dz-cc on' : 'dz-cc') + '">' + E(cur()) + '</span> / <span class="' + (P.usd ? 'dz-cc on' : 'dz-cc') + '">USD</span></button><button class="dz-btn" onclick="exportCSV(\'deals\')"><i class="fa-solid fa-download"></i> Export</button>' + (canDeal ? '<button class="dz-btn lime" onclick="openDealForm()"><i class="fa-solid fa-plus"></i> New deal</button>' : '') + '<button class="dz-btn ink" onclick="dxAI()"><i class="fa-solid fa-wand-magic-sparkles"></i> Ask Acacia AI</button><span class="dz-theme" role="group" aria-label="Theme"><button class="' + (!dark ? 'on' : '') + '" aria-label="Light theme" onclick="dzTheme(false)"><i class="fa-solid fa-sun"></i></button><button class="' + (dark ? 'on' : '') + '" aria-label="Dark theme" onclick="dzTheme(true)"><i class="fa-solid fa-moon"></i></button></span></div></div></div>' +
+      strip + kpis + '<div class="dz-g a">' + rev + stages + '</div><div class="dz-g b">' + dealsCard + actCard + quota + '</div><div class="dz-g c">' + team + '</div></div>';
+    wireChart(TL);
   }
 
   window.dxP = function (k) { if (k === 'custom') { var r = range(); P.from = r.s; P.to = r.e; } else { P.from = P.to = ''; } P.key = k; renderView(); };
   window.dxC = function () { var f = (document.getElementById('dxFrom') || {}).value || '', t = (document.getElementById('dxTo') || {}).value || ''; if (f && t && f <= t) { P.key = 'custom'; P.from = f; P.to = t; renderView(); } };
+  window.dzRev = function (m) { UI.rev = m; renderView(); };
+  window.dzTab = function (w, v) { UI[w] = v; renderView(); };
+  window.dzTheme = function (wantDark) { var isDark = document.documentElement.getAttribute('data-theme') === 'dark'; if (isDark !== wantDark) toggleTheme(); renderView(); };
+  window.dzCur = function () {
+    if (P.usd) { P.usd = false; renderView(); return; }
+    if (!usdRate()) {
+      var v = prompt('How many ' + cur() + ' make 1 USD? (saved in Settings, change it any time)', ''), n = parseFloat(String(v || '').replace(/,/g, ''));
+      if (!(n > 0)) return; S_().usdRate = n; try { save(); } catch (e) {}
+    }
+    P.usd = true; renderView();
+  };
+  window.dzDraft = function (id) {
+    var d = (DB.deals || []).find(function (x) { return x.id === id; }); if (!d) return;
+    try { if (!canManage('activities')) { toast('You do not have permission to add tasks.'); return; } } catch (e) {}
+    var due = addDays(todayS(), 1), title = 'Follow up: ' + d.name;
+    if ((DB.activities || []).some(function (a) { return !a.done && a.related === id && a.title === title; })) { toast('A follow-up task for this deal already exists.'); return; }
+    DB.activities.push({ id: (typeof uid === 'function' ? uid('act') : 'act_' + Date.now()), kind: 'Task', title: title, related: id, relatedType: 'deal', due: due, owner: d.owner || (CURRENT_USER && CURRENT_USER.name) || '', done: false });
+    save(); toast('Follow-up task created for tomorrow.'); renderView();
+  };
   window.renderDashboard = renderDash;
 
   /* ---------- Acacia AI Sales Assistant (answers from this company's CRM data) ---------- */
@@ -337,6 +472,38 @@
     '#dxAiPanel{position:fixed;right:18px;bottom:18px;width:340px;max-width:calc(100vw - 24px);height:440px;max-height:calc(100vh - 90px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.28);z-index:9500;display:none;flex-direction:column;overflow:hidden}#dxAiPanel.open{display:flex}' +
     '.dx-aih{background:#1b7f3a;color:#fff;padding:11px 14px;display:flex;justify-content:space-between;align-items:center}.dx-aih button{background:none;border:0;color:#fff;font-size:20px;line-height:1}.dx-aim{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}.dx-aim .m{max-width:88%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.45}.dx-aim .b{background:var(--paper-2);align-self:flex-start}.dx-aim .u{background:#1b7f3a;color:#fff;align-self:flex-end}' +
     '.dx-aiq{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}.dx-aiq button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;font-size:12px;padding:4px 10px}.dx-aif{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}.dx-aif input{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}.dx-aif button{background:#1b7f3a;color:#fff;border:0;border-radius:8px;padding:0 14px}';
-  if (!document.getElementById('dzFonts')) { var fl_ = document.createElement('link'); fl_.id = 'dzFonts'; fl_.rel = 'stylesheet'; fl_.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap'; document.head.appendChild(fl_); }
-  var st = document.createElement('style'); st.id = 'dxStyle'; st.textContent = css; document.head.appendChild(st);
+
+  /* ---------- executive dashboard v3 styles ---------- */
+  var css2 = '.dz-head{margin:4px 0 14px}.dz-head h1,.dz-head h1 em{font-family:"Playfair Display",Georgia,serif}.dz-head h1{font-weight:500;letter-spacing:-.02em}.dz-head h1 em{font-weight:500;font-size:1em}' +
+    '.dz-hr{flex-direction:column;align-items:flex-end;gap:12px}.dz-tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}' +
+    '.dz-search{display:inline-flex;align-items:center;gap:9px;min-width:210px;border:1px solid var(--dz-bd);background:var(--dz-card);color:var(--dz-mut);font-size:13px;padding:10px 16px;border-radius:999px;text-align:left}' +
+    '.dz-btn.ink{background:var(--dz-ink);border-color:var(--dz-ink);color:var(--dz-card)}.dz-btn.sm{padding:7px 13px;font-size:12.5px}.dz-cc{color:var(--dz-mut);font-weight:500}.dz-cc.on{color:var(--dz-ink);font-weight:700}' +
+    '.dz-theme{display:inline-flex;gap:2px;padding:3px;border-radius:999px;border:1px solid var(--dz-bd);background:var(--dz-card)}.dz-theme button{border:0;background:transparent;width:30px;height:30px;border-radius:50%;color:var(--dz-mut)}.dz-theme button.on{background:var(--dz-ink);color:var(--dz-card)}' +
+    '.dz-strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--dz-bd);background:var(--dz-card);border-radius:14px;padding:10px 18px;font-size:12.5px;color:var(--dz-mut);margin-bottom:16px}.dz-strip b{color:var(--dz-ink);font-weight:600}.dz-strip i{width:1px;height:14px;background:var(--dz-bd)}.dz-strip .h-ok{color:#2e9e47}.dz-strip .h-md{color:#c98600}.dz-strip .h-hi{color:#d4472f}' +
+    '.dz-kpi{min-height:150px}.dz-kmid{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 12px}.dz-kmid .dz-kv{margin:0}.dz-kmid{min-width:0}.dz-kmid .dz-kv{min-width:0;white-space:nowrap}.dz-kmid .dz-spark{position:static;flex:0 1 36%;min-width:56px;width:36%;height:40px;opacity:1}' +
+    '.dz-kf{margin-top:auto}.dz-kf .dz-go{margin-left:auto}.dz-kpi.lime .dz-ic{background:#111312;color:var(--dz-lime)}' +
+    '.dz-g.a{grid-template-columns:2fr 1fr}.dz-g.b{grid-template-columns:1fr 1fr 1fr}.dz-g.c{grid-template-columns:1fr}' +
+    '.dz-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--dz-chip)}.dz-seg button{border:0;background:transparent;color:var(--dz-mut);font-size:12px;font-weight:600;padding:6px 13px;border-radius:999px}.dz-seg button.on{background:var(--dz-card);color:var(--dz-ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}' +
+    '.dz-legend{display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end;font-size:12px;color:var(--dz-mut);margin:-6px 0 6px}.dz-legend span{display:inline-flex;align-items:center;gap:6px}.dz-legend .l{width:18px;height:0;border-top:2.5px solid var(--dz-ink);display:inline-block}.dz-legend .l.prev{border-top:2px dashed #b9bcb3}.dz-legend .l.tgt{border-top:2px dashed #7d8076}.dz-legend .l.fc{border-top:2px dashed #2e9e47}.dz-hint{cursor:pointer;text-decoration:underline}' +
+    '.dz-chartwrap{position:relative}.dz-tgt{stroke:#7d8076;stroke-width:1.2;stroke-dasharray:5 4}.dz-tl{font-size:11px;fill:var(--dz-ink);font-weight:600;font-family:Inter,system-ui,sans-serif}.dz-cone{fill:rgba(200,241,53,.12)}.dz-fc{stroke:#2e9e47}.dz-vl{stroke:var(--dz-bd);stroke-width:1}.dz-chart{cursor:pointer}' +
+    '.dz-tt{position:absolute;display:none;width:210px;background:var(--dz-card);border:1px solid var(--dz-bd);border-radius:12px;padding:10px 12px;box-shadow:0 10px 28px rgba(0,0,0,.14);font-size:12px;pointer-events:none;z-index:3}.dz-tt.on{display:block}.dz-tt b{display:block;font-size:12.5px;margin-bottom:4px}.dz-tt span{display:block;color:var(--dz-mut);line-height:1.5}.dz-tt em{display:block;margin-top:4px;color:var(--dz-mut);font-style:normal;font-size:11px}' +
+    '.dz-card.stg .dz-sr{margin-bottom:2px}.dz-st{margin-bottom:6px}.dz-card.dark .dz-bar{position:relative;height:9px;overflow:visible;background:rgba(255,255,255,.1)}.dz-card.dark .dz-bar i{display:block;height:100%;border-radius:99px}' +
+    '.dz-bar .pill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#161a18;color:#dfe3d8;border:1px solid rgba(255,255,255,.18);border-radius:999px;font-style:normal;font-size:10.5px;padding:1px 9px;white-space:nowrap}' +
+    '.dz-card.dark .dz-conv{display:block;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 14px;background:rgba(255,255,255,.04);font-size:12px}.dz-conv b{font-size:12px;color:#fff;letter-spacing:0}.dz-conv small{display:block;margin:4px 0 0;font-size:11.5px}' +
+    '.dz-stg{gap:16px}' +
+    '.dz-tabs{display:flex;gap:4px;border-bottom:1px solid var(--dz-bd);margin:-4px 0 12px}.dz-tabs button{border:0;background:transparent;color:var(--dz-mut);font-size:12.5px;font-weight:600;padding:7px 10px;border-bottom:2px solid transparent;margin-bottom:-1px}.dz-tabs button.on{color:var(--dz-ink);border-bottom-color:var(--dz-ink)}' +
+    '.dz-deal{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--dz-bd)}.dz-tabs+.dz-deal{border-top:0}.dz-dm{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}.dz-da{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}.dz-da b{font-size:13px;font-weight:700}.dz-da span{display:inline-flex;gap:10px}' +
+    '.dz-ia{color:var(--dz-mut);font-size:13px;text-decoration:none}.dz-ia:hover{color:var(--dz-ink)}' +
+    '.dz-ring{--p:50;--c:#2e9e47;width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--dz-chip) 0)}.dz-ring b{width:29px;height:29px;border-radius:50%;background:var(--dz-card);display:grid;place-items:center;font-size:9.5px;font-weight:700}' +
+    '.dz-letter{width:26px;height:26px;border-radius:50%;background:var(--dz-chip);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}' +
+    '.dz-dm .dz-rm small{overflow:visible;white-space:normal}.dz-flag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:6px;margin-left:4px}.dz-flag.md{background:#fff1d6;color:#9a5b00}.dz-flag.hi{background:#fde5e2;color:#b4301f}' +
+    '.dz-qrow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.dz-act{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--dz-bd);cursor:pointer}.dz-dotc{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}.dz-dotc.green{background:#2fb344}.dz-dotc.amber{background:#e0a100}.dz-dotc.red{background:#d4472f}.dz-act .rd{color:#d4472f;font-weight:700}.dz-act .dz-rm b{white-space:normal}' +
+    '.dz-quota{display:flex;align-items:center;gap:16px;margin-bottom:14px}.dz-qr{width:84px;height:84px;flex:none}.dz-qr circle{fill:none;stroke-width:9}.dz-qr .bg{stroke:var(--dz-chip)}.dz-qr .fg{stroke:#8cc63f;stroke-linecap:round}.dz-qp{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em}.dz-quota small{display:block;color:var(--dz-mut);font-size:12px;margin-top:3px}.dz-quota .dz-btn{margin-top:8px}' +
+    '.dz-trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid var(--dz-bd);border-bottom:1px solid var(--dz-bd);padding:12px 0;margin-bottom:14px}.dz-trio small{display:block;color:var(--dz-mut);font-size:11px}.dz-trio b{font-size:15px;font-weight:700}' +
+    '.dz-insight{display:flex;gap:10px;background:#f1fbd9;border:1px solid #d9efa8;border-radius:14px;padding:12px 14px;color:#33401c}.dz-insight i{color:#7aa11c;margin-top:2px}.dz-insight small{display:block;font-size:11px;font-weight:600;color:#5d7a1f;margin-bottom:2px}.dz-insight p{margin:0;font-size:12.5px;line-height:1.45}html[data-theme=dark] .dz-insight{background:#26331a;border-color:#3b4d27;color:#d7e8b4}' +
+    '.dz-apply{margin-top:10px;width:100%;border:0;border-radius:10px;background:#111312;color:#fff;font-size:12.5px;font-weight:600;padding:10px 12px}html[data-theme=dark] .dz-apply{background:var(--dz-lime);color:#111312}' +
+    '@media(max-width:1180px){.dz-g.a,.dz-g.b{grid-template-columns:1fr}.dz-hr{align-items:flex-start;width:100%}.dz-tools{justify-content:flex-start}}' +
+    '@media(max-width:720px){.dz-chartwrap{overflow-x:auto}.dz-chart{min-width:560px}.dz-tt{position:static!important;width:auto;margin-top:8px}.dz-strip{gap:8px 12px}.dz-strip i{display:none}.dz-search{min-width:0;flex:1}.dz-kmid .dz-spark{width:40%}.dz-trio{grid-template-columns:1fr 1fr 1fr}}';
+  if (!document.getElementById('dzFonts')) { var fl_ = document.createElement('link'); fl_.id = 'dzFonts'; fl_.rel = 'stylesheet'; fl_.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,500&display=swap'; document.head.appendChild(fl_); }
+  var st = document.createElement('style'); st.id = 'dxStyle'; st.textContent = css + css2; document.head.appendChild(st);
 })();

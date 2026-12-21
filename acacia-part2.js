@@ -1508,11 +1508,6 @@
     c.innerHTML = head('Overdue follow-up', gs.length + ' customers · ' + M(tot) + ' overdue') + tbl(['Customer', 'Sales rep', 'Branch', 'Overdue invoices', 'Overdue amount', 'Oldest', 'Follow up'], rows, 'Nothing is overdue. 🎉');
     c._g = gs; w.AcaciaBooksCRM._groups = gs;
   }
-  function dashPanel(c) {
-    if (!BK) return; var inv = BK.invoices.filter(mine), t = totals(inv), gs = overdueGroups().slice(0, 5);
-    c.insertAdjacentHTML('beforeend', '<div class="panel" style="margin-top:16px;"><h3>Books receivables</h3>' + kpis([['Outstanding', M(t.out), '#b45309'], ['Overdue (' + t.nOd + ' invoices)', M(t.od), t.od > 0 ? '#991b1b' : ''], ['Collected', M(t.paid)]]) + (gs.length ? tbl(['Customer', 'Overdue', 'Oldest'], gs.map(function (g) { return '<tr><td>' + (g.ctId ? '<span class="rowlink" onclick="previewContact(\'' + E(g.ctId) + '\')">' + E(g.name) + '</span>' : E(g.name)) + '</td><td>' + M(g.amt) + '</td><td>' + g.oldest + ' days</td></tr>'; }), '') + '<div style="margin-top:6px;"><span class="rowlink" onclick="goTo(\'bkoverdue\')">Open overdue follow-up →</span></div>' : '<div class="empty">Nothing overdue.</div>') + '</div>');
-  }
-
   /* ---------- hooks into the CRM ---------- */
   try {
     var sales = NAV.filter(function (s) { return s.group === 'Sales'; })[0];
@@ -1528,8 +1523,7 @@
     if (currentView === 'bkoverdue') { c.innerHTML = ''; return pageOverdue(c); }
     _rv();
     try {
-      if (currentView === 'dashboard') dashPanel(c);
-      else if (currentView === 'account-detail' && (typeof accountDetailTab === 'undefined' || accountDetailTab === 'overview') && currentDetail && currentDetail.id) {
+      if (currentView === 'account-detail' && (typeof accountDetailTab === 'undefined' || accountDetailTab === 'overview') && currentDetail && currentDetail.id) {
         var ids = (db().contacts || []).filter(function (x) { return x.account === currentDetail.id; }).map(function (x) { return x.id; });
         if (ids.length) c.insertAdjacentHTML('beforeend', '<div class="panel" style="margin-top:16px;">' + panelFor(ids) + '</div>');
       }

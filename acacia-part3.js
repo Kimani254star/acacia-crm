@@ -1652,29 +1652,90 @@
   window.acxCustom = function (k, v) { range[k] = v; range.name = 'Custom range'; renderView(); };
   window.acxTarget = function () { var v = Number(prompt('Quarterly sales target', localStorage.getItem('acx_target') || '')); if (v > 0) { localStorage.setItem('acx_target', v); renderView(); } };
 
+  var owner = '';
+  window.acxOwner = function (v) { owner = v; renderView(); };
+  window.acxExport = function () {
+    var cols = ['name', 'amount', 'stage', 'owner', 'closing'], q = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var rows = [cols.join(',')].concat((DB.deals || []).filter(function (d) { return (!owner || d.owner === owner) && within(dealDay(d)); }).map(function (d) { return cols.map(function (k) { return q(d[k]); }).join(','); }));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = 'acacia-deals.csv'; a.click();
+  };
   window.renderDashboard = function (c) {
-    var deals = DB.deals || [], money = function (v) { return (window.acxCur ? acxCur() : 'KES') + ' ' + Math.round(v).toLocaleString(); };
+    var all = DB.deals || [], deals = all.filter(function (d) { return !owner || d.owner === owner; });
+    var money = function (v) { return esc(window.acxCur ? acxCur() : 'KES') + ' ' + Math.round(v).toLocaleString(); };
     var sum = function (l) { return l.reduce(function (t, d) { return t + Number(d.amount || 0); }, 0); };
-    var won = deals.filter(function (d) { return d.stage === 'Closed Won'; }), lost = deals.filter(function (d) { return d.stage === 'Closed Lost'; });
+    var won = deals.filter(function (d) { return d.stage === 'Closed Won'; });
     var open = deals.filter(function (d) { return d.stage !== 'Closed Won' && d.stage !== 'Closed Lost'; });
     var now = new Date(), y = range.to ? +range.to.slice(0, 4) : now.getFullYear(), q = Math.floor(now.getMonth() / 3);
     var months = Array.from({ length: 12 }, function (_, i) { return sum(won.filter(function (d) { return String(dealDay(d)).slice(0, 7) === y + '-' + String(i + 1).padStart(2, '0'); })); });
-    var max = Math.max.apply(null, months.concat(1)), target = Number(localStorage.getItem('acx_target')) || 0;
+    var target = Number(localStorage.getItem('acx_target')) || 0, goal = target / 3, max = Math.max.apply(null, months.concat(goal, 1));
     var booked = sum(won.filter(function (d) { var x = new Date(dealDay(d)); return x.getFullYear() === now.getFullYear() && Math.floor(x.getMonth() / 3) === q; }));
-    var pct = target ? booked / target * 100 : 0;
-    var card = function (label, value, note) { return '<div class="ov-card"><div class="ov-dim">' + label + '</div><div class="ov-big">' + value + '</div><div class="ov-dim">' + (note || '') + '</div></div>'; };
-    var bars = function (key) {
-      var g = {}; open.forEach(function (d) { var k = d[key] || 'Not set'; (g[k] = g[k] || []).push(d); });
-      return Object.keys(g).map(function (k) { return '<div><div class="ov-row"><span>' + esc(k) + ' (' + g[k].length + ')</span><span>' + money(sum(g[k])) + '</span></div><div class="ov-bar" style="width:' + Math.max(3, sum(g[k]) / (sum(open) || 1) * 100) + '%"></div></div>'; }).join('') || '<div class="ov-dim">No open deals yet.</div>';
-    };
-    c.innerHTML = '<style>.ov{display:grid;gap:14px}.ov-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.ov-card{border:1px solid rgba(128,128,128,.25);border-radius:14px;padding:16px}.ov-big{font-size:24px;font-weight:700}.ov-dim{opacity:.65;font-size:12px}.ov-row{display:flex;justify-content:space-between;font-size:12px;margin:8px 0 4px}.ov-bar{height:10px;border-radius:4px;background:repeating-linear-gradient(45deg,#2f9e75 0 3px,#1d6b4f 3px 6px)}</style>' +
-      '<div class="ov"><div><h1>Hello, ' + esc(String(CURRENT_USER.name || '').split(' ')[0]) + '</h1><button class="btn btn-primary" onclick="openDealForm()">+ New deal</button></div>' +
-      '<div class="ov-card"><div class="ov-dim">Revenue booked, ' + y + '</div><div class="ov-big">' + money(months.reduce(function (a, b) { return a + b; }, 0)) + '</div><div style="display:flex;gap:6px;height:150px;align-items:flex-end">' +
-      months.map(function (v, i) { return '<div class="ov-bar" title="' + money(v) + '" style="flex:1;height:' + Math.max(2, v / max * 100) + '%"></div>'; }).join('') + '</div><div style="display:flex;gap:6px">' + 'JFMAMJJASOND'.split('').map(function (m) { return '<span class="ov-dim" style="flex:1;text-align:center">' + m + '</span>'; }).join('') + '</div></div>' +
-      '<div class="ov-grid">' + card('Quarter target', target ? pct.toFixed(1) + '%' : 'Not set', '<progress max="100" value="' + Math.min(pct, 100) + '" style="width:100%"></progress> <a href="#" onclick="acxTarget();return false">Set target</a>') +
-      card('Open pipeline', money(sum(open)), open.length + ' deals') + card('Win rate', (won.length + lost.length ? Math.round(won.length / (won.length + lost.length) * 100) : 0) + '%', won.length + ' won, ' + lost.length + ' lost') + card('Average deal', money(open.length ? sum(open) / open.length : 0), 'open deals') + '</div>' +
-      '<div class="ov-grid"><div class="ov-card"><b>Pipeline by stage</b>' + bars('stage') + '</div><div class="ov-card"><b>Pipeline by owner</b>' + bars('owner') + '</div></div></div>';
+    var pct = target ? booked / target * 100 : 0, days = Math.ceil((new Date(now.getFullYear(), q * 3 + 3, 1) - now) / 864e5);
+    var soon = open.filter(function (d) { var x = new Date(d.closing) - now; return x > -864e5 && x <= 6048e5; });
+    var group = function (fn) { var g = {}; open.forEach(function (d) { var k = fn(d) || 'Not set'; (g[k] = g[k] || []).push(d); }); return Object.keys(g).map(function (k) { return [k, g[k]]; }); };
+    var bars = function (g) { return g.map(function (e) { return '<div class="ov-row"><span>' + esc(e[0]) + ' · ' + e[1].length + ' deals</span><span>' + money(sum(e[1])) + '</span></div><div class="ov-bar" style="width:' + Math.max(3, sum(e[1]) / (sum(open) || 1) * 100) + '%"></div>'; }).join('') || '<div class="ov-dim">No open deals yet.</div>'; };
+    var county = function (d) { var a = (DB.accounts || []).find(function (x) { return x.id === d.account; }); return a && a.county; };
+    var ticks = Array.from({ length: 21 }, function (_, i) { return '<line x1="100" y1="12" x2="100" y2="38" stroke-width="7" stroke-linecap="round" transform="rotate(' + (i * 12 - 120) + ' 100 100)" stroke="' + (i < Math.round(Math.min(pct, 100) / 100 * 21) ? '#5ee0a0' : '#2a2d38') + '"/>'; }).join('');
+    var kpi = function (v, label, note) { return '<div class="ov-card"><div class="ov-big">' + v + '</div><div>' + label + '</div><div class="ov-dim">' + note + '</div></div>'; };
+    var owners = all.map(function (d) { return d.owner; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    c.innerHTML = '<style>.ov{display:grid;gap:16px;background:#0b0c10;color:#f8fafc;padding:20px;border-radius:16px}.ov h1{font-size:30px;margin:0;color:#f8fafc}.ov-card{background:#121318;border:1px solid #1e2028;border-radius:14px;padding:16px;min-width:0}.ov-dim{color:#94a3b8;font-size:12px}.ov-big{font-size:22px;font-weight:600}.ov-btn{background:#181a21;border:1px solid #1e2028;border-radius:10px;padding:8px 12px;color:#f8fafc;font-size:12px;cursor:pointer}.ov-main{background:#5ee0a0;color:#062015;font-weight:600}.ov-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.ov-top{display:grid;gap:16px;grid-template-columns:2fr 1fr}@media(max-width:800px){.ov-top{grid-template-columns:1fr}}.ov-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:12px 0 4px}.ov-bar{height:12px;border-radius:4px;background:repeating-linear-gradient(45deg,#2f7fa8 0 3px,#1d4f6e 3px 6px);border:1px solid #5ab4d6}</style>' +
+      '<div class="ov"><div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px"><div><div class="ov-dim">Overview — ' + now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div><h1>Hello, ' + esc(String(CURRENT_USER.name || '').split(' ')[0]) + '</h1><div class="ov-dim">' + soon.length + ' deals close this week, worth ' + money(sum(soon)) + '</div></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><select class="ov-btn" aria-label="Owner" onchange="acxOwner(this.value)"><option value="">All owners</option>' + owners.map(function (o) { return '<option' + (o === owner ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select><button class="ov-btn" onclick="acxExport()">↓ Export</button><button class="ov-btn ov-main" onclick="openDealForm()">+ New deal</button></div></div>' +
+      '<div class="ov-top"><div class="ov-card"><div class="ov-dim">Revenue booked · ' + y + ' won deals</div><div class="ov-big">' + money(months.reduce(function (a, b) { return a + b; }, 0)) + '</div><div style="position:relative;display:flex;gap:8px;height:160px;align-items:flex-end;margin-top:20px">' +
+      (goal ? '<div style="position:absolute;left:0;right:0;bottom:' + goal / max * 100 + '%;border-top:1px solid #fbbf24;text-align:right;height:0"><span style="position:relative;top:-18px;font-size:10px;color:#fbbf24">Monthly goal ' + money(goal) + '</span></div>' : '') +
+      months.map(function (v) { return '<div class="ov-bar" title="' + money(v) + '" style="flex:1;height:' + Math.max(1, v / max * 100) + '%"></div>'; }).join('') + '</div><div style="display:flex;gap:8px">' + 'JFMAMJJASOND'.split('').map(function (m) { return '<span class="ov-dim" style="flex:1;text-align:center">' + m + '</span>'; }).join('') + '</div></div>' +
+      '<div class="ov-card"><div class="ov-dim">Quarter target · Q' + (q + 1) + ' ' + now.getFullYear() + '</div><svg viewBox="0 0 200 160" style="width:100%;max-width:240px;display:block;margin:auto">' + ticks + '<text x="100" y="105" text-anchor="middle" font-size="28" font-weight="600" fill="#f8fafc">' + pct.toFixed(1) + '%</text><text x="100" y="124" text-anchor="middle" font-size="11" fill="#94a3b8">' + (target ? 'of ' + money(target) : 'No target set') + '</text></svg><div class="ov-row"><span>Booked ' + money(booked) + '</span><span>To go ' + money(Math.max(0, target - booked)) + '</span></div><div class="ov-dim">' + days + ' days left</div><button class="ov-btn" onclick="acxTarget()">Set target</button></div></div>' +
+      '<div class="ov-grid">' + kpi(money(sum(open)), 'Open pipeline', open.length + ' deals') + kpi(money(open.reduce(function (t, d) { return t + Number(d.amount || 0) * Number(d.probability || 0) / 100; }, 0)), 'Weighted forecast', 'by win probability') + kpi((deals.length ? Math.round(won.length / deals.length * 100) : 0) + '%', 'Won deals', won.length + ' of ' + deals.length) + kpi(money(open.length ? sum(open) / open.length : 0), 'Average deal', 'open deals') + '</div>' +
+      '<div class="ov-grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div class="ov-card"><div style="display:flex;justify-content:space-between">Pipeline by stage</div>' + bars(group(function (d) { return d.stage; })) + '</div><div class="ov-card">Top markets' + bars(group(county).sort(function (a, b) { return sum(b[1]) - sum(a[1]); })) + '</div></div></div>';
   };
+
+  var TABS = [['exec','Executive Overview','#a5a9e8'],['analytics','Sales Analytics','#6cc7ea'],['team','Team Performance','#5fd9b4'],['forecast','Activity & Forecast','#f8cd62']];
+  var tab = 'exec', menuOpen = true, overview = window.renderDashboard;
+  window.renderDashboard = function (c) {
+    if (tab === 'exec') return overview(c);
+    var deals = DB.deals || [], money = function (v) { return esc(window.acxCur ? acxCur() : 'KES') + ' ' + Math.round(v).toLocaleString(); };
+    var sum = function (l) { return l.reduce(function (t, d) { return t + Number(d.amount || 0); }, 0); };
+    var closed = function (d) { return d.stage === 'Closed Won' || d.stage === 'Closed Lost'; };
+    var table = function (title, head, rows) {
+      return '<div class="card" style="padding:16px;margin-bottom:14px"><h3>' + title + '</h3>' + (rows.length ? '<div class="tablewrap"><table><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p>Nothing to show yet.</p>') + '</div>';
+    };
+    var by = function (key) { var g = {}; deals.forEach(function (d) { var k = d[key] || 'Not set'; (g[k] = g[k] || []).push(d); }); return Object.keys(g).map(function (k) { return [k, g[k]]; }); };
+    var won = function (l) { return l.filter(function (d) { return d.stage === 'Closed Won'; }); };
+    var open = deals.filter(function (d) { return !closed(d); }), html = '';
+    if (tab === 'analytics') html = table('Deals by stage', ['Stage','Deals','Value'], by('stage').map(function (e) { return [e[0], e[1].length, money(sum(e[1]))]; })) +
+      table('Deals by source', ['Source','Deals','Won','Won value'], by('source').map(function (e) { return [e[0], e[1].length, won(e[1]).length, money(sum(won(e[1])))]; }));
+    if (tab === 'team') html = table('Team performance', ['Owner','Open deals','Open value','Won deals','Won value'], by('owner').map(function (e) { var o = e[1].filter(function (d) { return !closed(d); }); return [e[0], o.length, money(sum(o)), won(e[1]).length, money(sum(won(e[1])))]; }));
+    if (tab === 'forecast') {
+      var days = function (d) { return (new Date(d.closing) - new Date()) / 864e5; };
+      html = table('Forecast by expected close date', ['Period','Deals','Value','Weighted'], [['Next 30 days', -1, 30], ['31 to 60 days', 30, 60], ['61 to 90 days', 60, 90]].map(function (b) {
+        var l = open.filter(function (d) { return days(d) > b[1] && days(d) <= b[2]; });
+        return [b[0], l.length, money(sum(l)), money(l.reduce(function (t, d) { return t + Number(d.amount || 0) * Number(d.probability || 0) / 100; }, 0))]; })) +
+        table('Open activities', ['Type','Title','Due','Owner'], (DB.activities || []).filter(function (a) { return !a.done; }).sort(function (a, b) { return String(a.due || a.date || '').localeCompare(String(b.due || b.date || '')); }).slice(0, 15).map(function (a) { return [a.kind, a.title, a.due || a.date || '', a.owner || '']; }));
+    }
+    c.innerHTML = '<div class="pageheader"><div><h1>' + TABS.filter(function (t) { return t[0] === tab; })[0][1] + '</h1></div></div>' + html;
+  };
+
+  var nav = window.renderNav;
+  window.renderNav = function () {
+    nav.apply(this, arguments);
+    var item = Array.prototype.find.call(document.querySelectorAll('#navlist .navitem'), function (n) { return n.textContent.trim() === 'Dashboard'; });
+    if (!item) return;
+    var sub = document.createElement('div');
+    sub.style.cssText = 'margin-left:14px;padding-left:10px;border-left:1px solid rgba(128,128,128,.3);display:' + (menuOpen ? 'block' : 'none');
+    TABS.forEach(function (t) {
+      var b = document.createElement('button'), on = currentView === 'dashboard' && tab === t[0];
+      b.type = 'button';
+      b.style.cssText = 'display:flex;align-items:center;gap:10px;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:8px 10px;border-radius:8px;background:' + (on ? 'rgba(128,128,128,.14)' : 'transparent') + ';border:1px solid ' + (on ? 'rgba(128,128,128,.3)' : 'transparent');
+      b.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:' + t[2] + '"></span>' + t[1];
+      b.onclick = function () { tab = t[0]; goTo('dashboard'); if (window.innerWidth <= 840) document.getElementById('sidebar').classList.remove('open'); };
+      sub.appendChild(b);
+    });
+    var arrow = document.createElement('span');
+    arrow.textContent = menuOpen ? '⌄' : '›'; arrow.style.marginLeft = 'auto';
+    item.appendChild(arrow);
+    item.onclick = function () { menuOpen = !menuOpen; tab = 'exec'; goTo('dashboard'); };
+    item.after(sub);
+  };
+  try { if (CURRENT_USER) window.renderNav(); } catch (e) {}
 
   var draw = window.renderView;
   window.renderView = function () {

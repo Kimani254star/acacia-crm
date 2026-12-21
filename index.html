@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CRM"><meta name="theme-color" content="#1b5e20"><script src="acacia-theme.js"></script>
+<meta charset="UTF-8"><script>(function(){try{if('serviceWorker' in navigator&&true)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});}catch(e){}
+var dp=null,btn=null;function sa(){return(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}
+function hide(){if(btn&&btn.parentNode)btn.parentNode.removeChild(btn);btn=null}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;if(sa()||btn)return;try{if(sessionStorage.getItem('acx_install_hidden'))return}catch(x){}
+function show(){if(btn||!document.body)return;btn=document.createElement('div');btn.style.cssText='position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;gap:6px;background:#1b5e20;color:#fff;border-radius:999px;padding:9px 8px 9px 16px;font:600 13px system-ui,Segoe UI,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer';
+btn.innerHTML='<span>Install app</span><span data-x="1" style="padding:0 8px;opacity:.85;font-size:16px;line-height:1">&times;</span>';
+btn.addEventListener('click',function(ev){if(ev.target&&ev.target.getAttribute&&ev.target.getAttribute('data-x')){try{sessionStorage.setItem('acx_install_hidden','1')}catch(x){}hide();return}if(!dp)return;dp.prompt();dp.userChoice.then(function(){dp=null;hide()},function(){})});document.body.appendChild(btn)}
+if(document.body)show();else document.addEventListener('DOMContentLoaded',show)});
+window.addEventListener('appinstalled',hide)})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acacia Books CRM</title>
+<script>
+  (function(){
+    try{
+      var t = localStorage.getItem("acacia_theme");
+      if(t === "dark") document.documentElement.setAttribute("data-theme","dark");
+    }catch(e){}
+  })();
+</script>
+<script>window.ACACIA_APPEARANCE={sidebar:'#sidebar',items:'#sidebar .navitem'};</script>
+<script src="acacia-ui.js"></script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+</head>
+<body>
+<!-- ============ PUBLIC HOME PAGE ============ -->
+<div id="homePage"><script>window.__SUPA_URL__=window.__SUPA_URL__||"https://xglsampckermarjpczdf.supabase.co";window.__SUPA_KEY__=window.__SUPA_KEY__||"sb_publishable_x-dPR7pzhvJgag9soW0I8w_yfKTmi6A";window.openLogin=function(){hpShowLogin("login")};window.acaciaHideLanding=window.openLogin;window.showRegisterForm=function(){hpShowLogin("register")};window.choosePlan=function(){window.showRegisterForm()};window.addEventListener("message",function(e){if(e.origin!=="https://acacia-books.vercel.app"&&e.origin!==location.origin)return;var m=e.data&&e.data.acx;if(m==="login")window.openLogin();if(m==="register")window.showRegisterForm()});</script>
+
+  <header class="hp-header">
+    <a href="#top" class="hp-logo" data-scroll>
+      <div class="hp-logo-mark"><i class="fa-solid fa-handshake"></i></div>
+      <div>
+        <h2>Acacia Books CRM</h2>
+        <span>Sales &amp; customers</span>
+      </div>
+    </a>
+    <nav class="hp-nav" id="hpNav" aria-label="Main">
+      <ul>
+        <li><a href="#top" data-scroll>Home</a></li>
+        <li><a href="#about" data-scroll>About</a></li>
+        <li><a href="#features" data-scroll>Features</a></li>
+        <li><a href="#process" data-scroll>How it works</a></li>
+        <li><a href="#pricing" data-scroll>Pricing</a></li>
+        <li><a href="#faq" data-scroll>FAQ</a></li>
+        <li><a href="#contact" data-scroll>Contact</a></li>
+      </ul>
+    </nav>
+    <div class="hp-actions">
+      <button type="button" class="hp-theme" onclick="hpTheme()" aria-label="Toggle dark mode" title="Toggle dark mode"><i class="fa-solid fa-moon hp-moon"></i><i class="fa-solid fa-sun hp-sun"></i></button>
+      <button type="button" class="hp-signin" onclick="hpShowLogin('login')">Log in</button>
+      <a href="#register" class="hp-getstarted" onclick="hpShowLogin('register');return false;">Create account</a>
+      <button type="button" class="hp-burger" id="hpBurger" aria-label="Open menu" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
+    </div>
+  </header>
+
+  <section class="hp-hero hp-page" data-page="top">
+    <div class="hp-slides" aria-hidden="true">
+      <div class="hp-slide active" style="background-image:url('https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1920&q=80');"></div>
+      <div class="hp-slide" style="background-image:url('https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1920&q=80');"></div>
+      <div class="hp-slide" style="background-image:url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=80');"></div>
+    </div>
+
+    <div class="hp-left">
+      <div class="hp-badge"><i class="fa-solid fa-chart-line"></i> Leads, accounts, deals and follow-ups in one place.</div>
+      <h1>A clear view of every customer relationship.</h1>
+      <p>Acacia Books CRM helps your team manage leads, accounts, deals and follow-ups in one place, so nothing slips between spreadsheets, inboxes and memory.</p>
+      <p>Log in to your CRM, or create an account for your company and start tracking your pipeline.</p>
+      <div class="hp-hero-btns">
+        <a href="#register" class="hp-primary" onclick="hpShowLogin('register');return false;">Create your account</a>
+        <a href="#login" class="hp-secondary" onclick="hpShowLogin('login');return false;">Log in</a>
+      </div>
+    </div>
+
+    <div class="hp-right">
+      <div class="hp-preview">
+        <h2>What's inside</h2>
+        <div class="hp-item"><span>Leads</span><strong>Convert to a deal in one click</strong></div>
+        <div class="hp-item"><span>Pipeline</span><strong>Drag-and-drop stages</strong></div>
+        <div class="hp-item"><span>Customers</span><strong>Full activity timeline</strong></div>
+        <div class="hp-item"><span>Reports</span><strong>Analytics &amp; forecasting</strong></div>
+      </div>
+      <div class="hp-float hp-float1"><i class="fa-solid fa-bolt"></i> Lead to deal</div>
+      <div class="hp-float hp-float2"><i class="fa-solid fa-chart-line"></i> Forecasting</div>
+    </div>
+  </section>
+
+  <section class="hp-section hp-page" id="hp-about" data-page="about">
+    <div class="hp-two">
+      <div class="hp-text">
+        <div class="hp-title left">
+          <span>About Acacia Books CRM</span>
+          <h2>One place for every customer relationship.</h2>
+        </div>
+        <p>Acacia Books CRM is built for teams who want a clear view of every customer relationship. Leads, accounts, contacts and deals live together, with the calls, meetings and tasks that move them forward.</p>
+        <p>You can turn a lead into a deal in one click, move deals through a drag-and-drop pipeline, and see the full activity timeline for any customer before you pick up the phone.</p>
+        <p>Acacia Books CRM is a companion app for Acacia Books and can be added to any Acacia Books plan.</p>
+        <div class="hp-actions-row">
+          <a href="#register" class="hp-btn" onclick="hpShowLogin('register');return false;">Create your account <i class="fa-solid fa-arrow-right"></i></a>
+          <button type="button" class="hp-btn ghost" onclick="hpShowLogin('login')">Log in</button>
+        </div>
+      </div>
+      <div>
+        <div class="hp-stats">
+          <div class="hp-stat"><h4>Connected</h4><p>Leads, accounts, contacts and deals together</p></div>
+          <div class="hp-stat"><h4>Visual</h4><p>A drag-and-drop sales pipeline</p></div>
+          <div class="hp-stat"><h4>Followed up</h4><p>Tasks, calls, meetings and a calendar</p></div>
+          <div class="hp-stat"><h4>Measured</h4><p>Reports, analytics and forecasting</p></div>
+        </div>
+        <div class="hp-quote">
+          <i class="fa-solid fa-quote-left"></i>
+          <p>Manage leads, accounts, deals and follow-ups in one place, with a clear view of every customer relationship.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hp-section-alt hp-page" id="hp-features" data-page="features">
+    <div class="hp-title">
+      <span>What you get</span>
+      <h2>Everything a sales team needs to follow up</h2>
+      <p>Six areas that keep leads, deals and customers moving.</p>
+    </div>
+    <div class="hp-grid3">
+      <div class="hp-card">
+        <div class="hp-icon"><i class="fa-solid fa-user-plus"></i></div>
+        <h3>Leads</h3>
+        <p>Capture leads, track where they came from with lead sources, and rank them with lead scoring. Convert a lead to a deal in one click.</p>
+      </div>
+      <div class="hp-card">
+        <div class="hp-icon"><i class="fa-solid fa-building"></i></div>
+        <h3>Accounts &amp; contacts</h3>
+        <p>Keep companies and the people at them together, so anyone on the team can see who they are and what has happened with them.</p>
+      </div>
+      <div class="hp-card">
+        <div class="hp-icon"><i class="fa-solid fa-handshake"></i></div>
+        <h3>Deals &amp; pipeline</h3>
+        <p>Track every deal and move it through your stages on a drag-and-drop pipeline, so you can see what is open and what needs attention.</p>
+      </div>
+      <div class="hp-card">
+        <div class="hp-icon"><i class="fa-solid fa-list-check"></i></div>
+        <h3>Tasks, calls &amp; meetings</h3>
+        <p>Log calls and meetings and set tasks, then plan your week on the calendar so follow-ups do not get missed.</p>
+      </div>
+      <div class="hp-card">
+        <div class="hp-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        <h3>Activity timeline</h3>
+        <p>See the full history of a customer in one timeline, from first contact to the latest conversation.</p>
+      </div>
+      <div class="hp-card">
+        <div class="hp-icon"><i class="fa-solid fa-chart-line"></i></div>
+        <h3>Reports, analytics &amp; forecast</h3>
+        <p>Built-in reports, analytics and a sales forecast show how the pipeline is doing and what to expect.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="hp-section hp-page" id="hp-process" data-page="process">
+    <div class="hp-title">
+      <span>How it works</span>
+      <h2>From first lead to closed deal</h2>
+      <p>Three steps, and your pipeline is running.</p>
+    </div>
+    <div class="hp-steps">
+      <div class="hp-step">
+        <div class="hp-num">1</div>
+        <h3>Create your account</h3>
+        <p>Enter your company name, your name, your email address and a password. You start with a blank CRM, ready for your own leads and customers.</p>
+      </div>
+      <div class="hp-step">
+        <div class="hp-num">2</div>
+        <h3>Add leads and accounts</h3>
+        <p>Add your leads, accounts and contacts. When a lead is ready, convert it to a deal in one click.</p>
+      </div>
+      <div class="hp-step">
+        <div class="hp-num">3</div>
+        <h3>Work the pipeline</h3>
+        <p>Move deals through your stages, log calls, meetings and tasks, and check the reports and forecast to see where you stand.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="hp-section-alt hp-page" id="hp-pricing" data-page="pricing">
+    <div class="hp-title">
+      <span>Pricing</span>
+      <h2>Pick the plan that fits your team</h2>
+      <p>Pick the size that fits your team. Every plan includes all Acacia CRM features. New accounts are approved by Acacia support before you can sign in.</p>
+    </div>
+    <div class="hp-billing">
+      <span>Monthly</span>
+      <label class="hp-switch"><input type="checkbox" id="hpBilling" onchange="hpBillingToggle()" aria-label="Bill yearly"><i></i></label>
+      <span>Yearly <em>(2 months free)</em></span>
+    </div>
+    <div class="hp-tiers6" style="grid-template-columns:repeat(auto-fit,minmax(260px,340px));justify-content:center">
+      <div class="hp-tier">
+        
+        <h3>CRM Starter</h3>
+        <div class="hp-tag">For small teams</div>
+        <div class="hp-price"><span class="hp-amt" data-month="5000" data-year="50000">KES 5,000</span><small class="hp-per">/mo</small></div>
+        <ul class="hp-feats"><li>Leads, lead sources &amp; lead scoring</li><li>Accounts &amp; contacts</li><li>Deals, pipeline &amp; forecast</li><li>Tasks, calls, meetings &amp; calendar</li><li>Reports &amp; analytics</li><li>Users &amp; roles for your team</li></ul>
+        <a href="#register" class="hp-tier-btn" onclick="hpShowLogin('register');return false;">Choose CRM Starter</a>
+      </div>
+<div class="hp-tier featured">
+        <div class="hp-pop">Most popular</div>
+        <h3>CRM Pro</h3>
+        <div class="hp-tag">For growing teams</div>
+        <div class="hp-price"><span class="hp-amt" data-month="8000" data-year="80000">KES 8,000</span><small class="hp-per">/mo</small></div>
+        <ul class="hp-feats"><li><strong>Everything in CRM Starter</strong></li><li>All Acacia CRM features included</li></ul>
+        <a href="#register" class="hp-tier-btn" onclick="hpShowLogin('register');return false;">Choose CRM Pro</a>
+      </div>
+<div class="hp-tier">
+        
+        <h3>CRM Business</h3>
+        <div class="hp-tag">For larger teams</div>
+        <div class="hp-price"><span class="hp-amt" data-month="12000" data-year="120000">KES 12,000</span><small class="hp-per">/mo</small></div>
+        <ul class="hp-feats"><li><strong>Everything in CRM Pro</strong></li><li>All Acacia CRM features included</li></ul>
+        <a href="#register" class="hp-tier-btn" onclick="hpShowLogin('register');return false;">Choose CRM Business</a>
+      </div>
+</div>
+  </section>
+
+  <section class="hp-section hp-page" id="hp-faq" data-page="faq">
+    <div class="hp-title">
+      <span>Good questions</span>
+      <h2>Frequently asked questions</h2>
+      <p>A few quick answers before you sign up.</p>
+    </div>
+    <div class="hp-faq">
+      <details open>
+        <summary>What does Acacia Books CRM cost?</summary>
+        <p>It is a companion app that adds to any Acacia Books plan for KES 1,200 a month, and it is included in All Access.</p>
+      </details>
+      <details>
+        <summary>How do I create an account?</summary>
+        <p>Choose Create account and enter your company name, your name, your email address and a password of at least 6 characters.</p>
+      </details>
+      <details>
+        <summary>Can I turn a lead into a deal?</summary>
+        <p>Yes. A lead converts to a deal in one click, and the deal then moves through your pipeline stages.</p>
+      </details>
+      <details>
+        <summary>What can I see for each customer?</summary>
+        <p>Each customer has a full activity timeline, so you can see what has happened before your next call or meeting.</p>
+      </details>
+      <details>
+        <summary>Does it include reports?</summary>
+        <p>Yes. There are built-in reports, analytics and a sales forecast.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="hp-section-alt hp-page" id="hp-contact" data-page="contact">
+    <div class="hp-two">
+      <div class="hp-text">
+        <div class="hp-title left">
+          <span>Get in touch</span>
+          <h2>Questions about Acacia Books CRM?</h2>
+        </div>
+        <p>Send a message and we'll reply by email.</p>
+        <div class="hp-contact-list">
+          <div><i class="fa-solid fa-envelope"></i> <a href="mailto:hello@example.com">hello@example.com</a></div>
+        </div>
+      </div>
+      <div class="hp-form-card">
+        <form class="hp-form" onsubmit="return hpContact(event)">
+          <label>Your name<input id="hpName" required autocomplete="name"></label>
+          <label>Email address<input id="hpEmail" type="email" required autocomplete="email"></label>
+          <label>Your message<textarea id="hpMsg" required rows="4"></textarea></label>
+          <button type="submit" class="hp-btn">Send message <i class="fa-solid fa-paper-plane"></i></button>
+          <p id="contactConfirm" class="hidden">Your email app should open with the message ready to send.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="hp-cta hp-page" data-page="top">
+    <div class="hp-ctabox">
+      <div>
+        <h2>Ready to see your whole pipeline?</h2>
+        <p>Create your company account, or log in and pick up where you left off.</p>
+        <div class="hp-cta-btns">
+          <a href="#register" class="hp-cta-primary" onclick="hpShowLogin('register');return false;">Create your account</a>
+          <button type="button" class="hp-cta-secondary" onclick="hpShowLogin('login')">Log in</button>
+        </div>
+      </div>
+      <div class="hp-cta-card">
+        <h3>What you get</h3>
+        <div class="hp-cta-item"><span>Sell</span><strong>Leads / Deals / Pipeline</strong></div>
+        <div class="hp-cta-item"><span>Follow up</span><strong>Tasks / Calls / Meetings</strong></div>
+        <div class="hp-cta-item"><span>Measure</span><strong>Reports / Forecast</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="hp-footer">
+    <div class="hp-footgrid">
+      <div class="hp-footlogo">
+        <h2>Acacia Books CRM</h2>
+        <p>Manage leads, accounts, deals and follow-ups in one place, with a clear view of every customer relationship.</p>
+      </div>
+      <div class="hp-footcol">
+        <h3>Explore</h3>
+        <ul>
+          <li><a href="#about" data-scroll>About</a></li>
+          <li><a href="#features" data-scroll>Features</a></li>
+          <li><a href="#pricing" data-scroll>Pricing</a></li>
+        </ul>
+      </div>
+      <div class="hp-footcol">
+        <h3>Account</h3>
+        <ul>
+          <li><a href="#faq" data-scroll>FAQ</a></li>
+          <li><button type="button" onclick="hpShowLogin('login')">Log in</button></li>
+          <li><button type="button" onclick="hpShowLogin('register')">Create account</button></li>
+        </ul>
+      </div>
+      <div class="hp-footcol">
+        <h3>Contact</h3>
+        <ul>
+          <li><a href="mailto:hello@example.com"><i class="fa-solid fa-envelope" style="font-size:12px;margin-right:4px;"></i> hello@example.com</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="hp-bottom">
+      <span>&copy; <span id="footerYear"></span> Acacia Books CRM.</span>
+    </div>
+  </footer>
+</div>
+<!-- ============ END PUBLIC HOME PAGE ============ -->
+
+<div id="authScreen">
+  <div class="auth-wrap">
+    <div class="auth-side">
+      <div>
+        <div class="brand">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2C12 2 8 5 8 9C8 11 9 12 9 12C6 12 3 14 2 18C4 17 6 17 7 17.5C5.5 19 4.5 21 4.5 22C7 21 9.5 19.5 10.5 18C10.2 20 10 21 10 22H14C14 21 13.8 20 13.5 18C14.5 19.5 17 21 19.5 22C19.5 21 18.5 19 17 17.5C18 17 20 17 22 18C21 14 18 12 15 12C15 12 16 11 16 9C16 5 12 2 12 2Z" fill="#D9A441"/></svg>
+          Acacia Books CRM
+        </div>
+        <div class="pitch">Manage leads, accounts, deals and follow-ups in one place — built for teams who want a clear view of every customer relationship.</div>
+        <div class="pitch-list">
+          <div>◆ Lead-to-deal conversion in one click</div>
+          <div>◆ Drag-and-drop sales pipeline</div>
+          <div>◆ Full customer activity timeline</div>
+          <div>◆ Built-in reports &amp; forecasting</div>
+        </div>
+      </div>
+      <div class="foot">Your data is stored locally in this browser.</div>
+    </div>
+    <div class="auth-form-panel">
+      <a class="auth-back" onclick="hpShowHome()">&larr; Back to site</a>
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="tabLoginBtn" onclick="switchAuthTab('login')">Log In</div>
+        <div class="auth-tab" id="tabRegisterBtn" onclick="switchAuthTab('register')">Create Account</div>
+      </div>
+
+      <div id="loginPane">
+        <h2>Welcome back</h2>
+        <div class="sub">Log in to your Acacia Books CRM.</div>
+        <div class="auth-error" id="loginError"></div>
+        <div class="auth-field"><label>Company name</label><input id="loginCompany" type="text" autocomplete="organization" placeholder="Exactly as registered (or company ID)"></div>
+        <div class="auth-field"><label>Email address</label><input id="loginEmail" type="email" autocomplete="username" placeholder="you@company.co.ke"></div>
+        <div class="auth-field"><label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+        <button class="btn btn-primary auth-submit" onclick="handleLogin()">Log In</button>
+        <div class="auth-switch">Don't have an account? <a onclick="switchAuthTab('register')">Create one</a></div>
+      </div>
+
+      <div id="registerPane" style="display:none;">
+        <h2>Create your account</h2>
+        <div class="sub">Set up Acacia Books CRM for your company.</div>
+        <div class="auth-error" id="registerError"></div>
+        <div class="auth-field"><label>Company name</label><input id="regCompany" placeholder="e.g. Baraka Traders Ltd"></div>
+        <div class="auth-field"><label>Your name</label><input id="regName" placeholder="e.g. Wanjiru Kariuki"></div>
+        <div class="auth-field"><label>Email address</label><input id="regEmail" type="email" autocomplete="username" placeholder="you@company.co.ke"></div>
+        <div class="auth-field"><label>Password</label><input id="regPassword" type="password" autocomplete="new-password" placeholder="At least 6 characters"></div>
+        <div class="auth-field"><label>Plan</label><select id="regPlan" onchange="acxPlanChanged()"><option value="crm_starter" data-price="5000">CRM Starter &mdash; KES 5,000 / month</option><option value="crm_pro" data-price="8000">CRM Pro &mdash; KES 8,000 / month</option><option value="crm_business" data-price="12000">CRM Business &mdash; KES 12,000 / month</option></select></div>
+        <div class="auth-field"><label>Billing</label><select id="regBilling" onchange="acxPlanChanged()"><option value="monthly">Monthly</option><option value="yearly">Full year (2 months free)</option></select></div>
+        <div id="regPlanNote" style="font-size:12px;color:#64748b;margin:-2px 0 10px"></div>
+                <button class="btn btn-primary auth-submit" onclick="handleRegister()">Create Account</button>
+        <div class="auth-switch">Already have an account? <a onclick="switchAuthTab('login')">Log in</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <aside id="sidebar">
+    <div class="brandbar">
+      <div class="brand">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 2C12 2 8 5 8 9C8 11 9 12 9 12C6 12 3 14 2 18C4 17 6 17 7 17.5C5.5 19 4.5 21 4.5 22C7 21 9.5 19.5 10.5 18C10.2 20 10 21 10 22H14C14 21 13.8 20 13.5 18C14.5 19.5 17 21 19.5 22C19.5 21 18.5 19 17 17.5C18 17 20 17 22 18C21 14 18 12 15 12C15 12 16 11 16 9C16 5 12 2 12 2Z" fill="#C99A2E"/></svg>
+        Acacia Books CRM
+      </div>
+      <div class="tagline">Sales &amp; customer management</div>
+    </div>
+    <nav id="navlist"></nav>
+  </aside>
+
+  <div id="main">
+    <div id="topbar">
+      <button class="iconbtn mobilebar" id="menuToggle" aria-label="Menu">☰</button>
+      <div class="search"><input id="globalSearch" placeholder="Search leads, accounts, deals..." /></div>
+      <div class="spacer"></div>
+      <button class="btn btn-gold btn-sm" id="quickAddBtn">+ New</button>
+      <button class="iconbtn themetoggle" id="themeToggle" aria-label="Toggle dark mode" onclick="toggleTheme()">
+        <span class="ico-light">🌙</span><span class="ico-dark">☀️</span>
+      </button>
+      <div style="position:relative;">
+        <button class="iconbtn" id="notifBtn" aria-label="Notifications">🔔<span class="badge" id="notifCount" style="display:none;"></span></button>
+        <div class="notif-panel" id="notifPanel"></div>
+      </div>
+      <div class="userchip" id="userChip" onclick="toggleUserMenu(event)" style="cursor:pointer;position:relative;">
+        <div class="avatar" id="userAvatar">–</div>
+        <span style="display:flex;flex-direction:column;line-height:1.25;">
+          <span style="font-size:12.5px;font-weight:600;" id="userNameLabel">–</span>
+          <span style="font-size:10.5px;color:var(--ink-soft);" id="userRoleLabel"></span>
+        </span>
+        <div class="notif-panel" id="userMenuPanel" style="right:0;left:auto;width:160px;">
+          <div class="notif-item" style="cursor:pointer;" onclick="handleLogout()">Log out</div>
+        </div>
+      </div>
+    </div>
+    <div id="content"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<div class="palette-back" id="paletteBack">
+  <div class="palette">
+    <input id="paletteInput" placeholder="Search records or jump to a page…" autocomplete="off">
+    <div class="palette-list" id="paletteList"></div>
+    <div class="pal-hint">↑ ↓ to move · Enter to open · Esc to close</div>
+  </div>
+</div>
+<script src="acacia-part1.js"></script>
+<script src="acacia-part2.js"></script>
+<script src="acacia-part3.js"></script>
+
+</body>
+</html>

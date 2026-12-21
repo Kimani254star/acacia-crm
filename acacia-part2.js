@@ -68,13 +68,14 @@
   function renderMyDay(c){
     ensure();
     const t = todayISO(), soon = addDays(t,7);
-    const acts = scopeOwn(DB.activities).filter(a=>!a.done);
+    const pick = l => scopeOwn(l).filter(x=>!dayOwner || x.owner===dayOwner);
+    const acts = pick(DB.activities).filter(a=>!a.done);
     const overdue = acts.filter(a=>a.due<t).sort((a,b)=>a.due.localeCompare(b.due));
     const today = acts.filter(a=>a.due===t);
     const upcoming = acts.filter(a=>a.due>t && a.due<=soon).sort((a,b)=>a.due.localeCompare(b.due));
-    const fu = scopeOwn(DB.leads).filter(l=>l.nextFollowup && l.nextFollowup<=t && l.status!=="Converted" && l.status!=="Lost" && l.status!=="Unqualified")
+    const fu = pick(DB.leads).filter(l=>l.nextFollowup && l.nextFollowup<=t && l.status!=="Converted" && l.status!=="Lost" && l.status!=="Unqualified")
               .sort((a,b)=>a.nextFollowup.localeCompare(b.nextFollowup));
-    const open = scopeOwn(DB.deals).filter(isOpenDeal);
+    const open = pick(DB.deals).filter(isOpenDeal);
     const closing = open.filter(d=>d.closing && d.closing<=soon).sort((a,b)=>a.closing.localeCompare(b.closing));
     const stale = open.map(d=>({d, idle:daysBetween(lastTouch(d), t)})).filter(x=>x.idle>=14).sort((a,b)=>b.idle-a.idle);
     const actRow = a=>{
@@ -84,23 +85,37 @@
         <div class="cltext"><b>${E(a.kind)}</b> · ${E(a.title)} <span style="color:var(--ink-soft);font-size:11.5px;">(${E(a.owner)})</span></div>
         <span class="cltag ${od?'overdue':''}">${od?'Overdue · ':''}${fmtDate(a.due)}</span></div>`;
     };
-    const block = (title, count, body, empty)=>`<div class="panel"><h3>${title} <span class="count">(${count})</span></h3>${count? body : `<div class="empty">${empty}</div>`}</div>`;
-    c.innerHTML = `
-      <div class="pageheader"><div><h1>My Day</h1><div class="sub">${fmtDate(t)} · ${overdue.length} overdue · ${today.length} due today · ${fu.length} lead follow-ups</div></div></div>
-      <div class="kpi-row">
-        <div class="kpi"><div class="label">Overdue</div><div class="value" style="color:${overdue.length?'var(--bad)':'inherit'}">${overdue.length}</div></div>
-        <div class="kpi"><div class="label">Due today</div><div class="value">${today.length}</div></div>
-        <div class="kpi"><div class="label">Deals closing in 7 days</div><div class="value">${closing.length}</div></div>
-        <div class="kpi"><div class="label">Stale deals (14+ days)</div><div class="value" style="color:${stale.length?'var(--warn)':'inherit'}">${stale.length}</div></div>
-      </div>
-      ${block("Overdue", overdue.length, overdue.map(actRow).join(""), "Nothing overdue. Nice.")}
-      ${block("Due today", today.length, today.map(actRow).join(""), "No tasks, calls or meetings due today.")}
-      ${block("Leads to follow up", fu.length, fu.map(l=>`<div class="listrow" style="cursor:pointer" onclick="goTo('lead-detail',{type:'lead',id:'${l.id}'})"><div class="main"><div class="title rowlink">${E(l.name)} · ${E(l.company)}</div><div class="meta">${E(l.status)} · follow-up ${fmtDate(l.nextFollowup)}${l.nextFollowup<t?' (late)':''}</div></div></div>`).join(""), "No leads waiting for a follow-up.")}
-      ${block("Deals closing within 7 days", closing.length, closing.map(d=>`<div class="listrow" style="cursor:pointer" onclick="goTo('deal-detail',{type:'deal',id:'${d.id}'})"><div class="main"><div class="title rowlink">${E(d.name)}</div><div class="meta">${fmtMoney(d.amount)} · ${E(d.stage)} · closes ${fmtDate(d.closing)}${d.closing<t?' (past due date)':''}</div></div></div>`).join(""), "No deals due to close this week.")}
-      ${block("Stale deals", stale.length, stale.map(x=>`<div class="listrow" style="cursor:pointer" onclick="goTo('deal-detail',{type:'deal',id:'${x.d.id}'})"><div class="main"><div class="title rowlink">${E(x.d.name)}</div><div class="meta">${fmtMoney(x.d.amount)} · ${E(x.d.stage)} · no activity for ${x.idle} days</div></div></div>`).join(""), "Every open deal has had recent activity.")}
-      ${block("Coming up this week", upcoming.length, upcoming.map(actRow).join(""), "Nothing scheduled for the next 7 days.")}
-    `;
+    const CUR = window.acxCur ? acxCur() : 'KES';
+    const money = l => E(CUR) + ' ' + Math.round(l.reduce((s,d)=>s+Number(d.amount||0),0)).toLocaleString();
+    const bar = (n,max) => `<div class="md-bar" style="width:${n?Math.max(4,n/(max||1)*100):0}%"></div>`;
+    const cols = items => { const m = Math.max(1,...items.map(i=>i[1])); return `<div class="md-cols">${items.map(i=>`<div><div class="md-col"><div class="${i[1]?'md-bar':'md-none'}" style="height:${i[1]?Math.max(10,i[1]/m*100):100}%"></div></div>${i[0]}<br><b>${i[1]}</b></div>`).join('')}</div>`; };
+    const block = (title, count, side, body, empty)=>`<details class="md-card" open><summary><b>${title}</b> (${count})</summary><div class="md-body"><div>${side}</div><div>${count? body : `<div class="md-empty">${empty}</div>`}</div></div></details>`;
+    const kpi = (label,n,note)=>`<div class="md-card"><div>${label}</div><div class="md-num">${n}</div><div class="md-dim">${note}</div></div>`;
+    const days = [0,1,2,3,4,5,6].map(i=>addDays(t,i+1));
+    const dayName = d => new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short'});
+    const count = (l,f) => l.filter(f).length;
+    const owners = [...new Set(scopeOwn(DB.activities).map(x=>x.owner).filter(Boolean))];
+    const openActs = overdue.length + today.length + upcoming.length;
+    c.innerHTML = `<style>.md{background:#fff;color:#0f172a;padding:20px;border-radius:16px;display:grid;gap:12px}.md h1{margin:0;font-size:30px;color:#0f172a}.md-dim{color:#475569;font-size:12px}.md-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.md-card{border:1px solid #e2e8f0;border-radius:12px;padding:14px;min-width:0}.md summary{cursor:pointer}.md-num{font-size:24px;font-weight:700}.md-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:16px;margin-top:10px}@media(max-width:700px){.md-body{grid-template-columns:1fr}}.md-empty{text-align:center;color:#475569;padding:20px}.md-bar{height:9px;border-radius:4px;background:repeating-linear-gradient(45deg,#5ab4d6 0 3px,#2f7fa8 3px 6px)}.md-none{background:#e2e8f0;border-radius:4px}.md-cols{display:flex;gap:6px;text-align:center;font-size:11px}.md-cols>div{flex:1}.md-col{height:60px;display:flex;align-items:flex-end}.md-col>div{width:100%}.md-btn{border:1px solid #e2e8f0;background:#f1f5f9;color:#0f172a;border-radius:10px;padding:8px 12px;font-size:12px}</style>
+      <div class="md"><div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px"><div><div class="md-dim">Overview — ${fmtDate(t)}</div><h1>My Day</h1><div class="md-dim">${overdue.length} overdue · ${today.length} due today · ${fu.length} lead follow-ups · ${closing.length} deals closing</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="md-btn" type="search" aria-label="Search" placeholder="Search tasks, deals, leads…" oninput="acxDaySearch(this.value)"><select class="md-btn" aria-label="Owner" onchange="acxDayOwner(this.value)"><option value="">All owners</option>${owners.map(o=>`<option ${o===dayOwner?'selected':''}>${E(o)}</option>`).join('')}</select><button class="md-btn" onclick="acxDayExport()">↓ Export</button>${canEdit('activities')?`<button class="md-btn" style="background:#5ee0a0" onclick="openActivityForm('Task')">+ Quick task</button>`:''}</div></div>
+      <div class="md-grid">${kpi('Overdue',overdue.length,overdue.length?'Needs action':'On track')}${kpi('Due today',today.length,upcoming.length+' more in 7 days')}${kpi('Deals closing in 7 days',closing.length,money(closing))}${kpi('Stale deals (14+ days)',stale.length,'of '+open.length+' open')}</div>
+      ${block('Overdue', overdue.length, `<div class="md-num">${openActs?Math.round(overdue.length/openActs*100):0}%</div><div class="md-dim">of activities due</div>`, overdue.map(actRow).join(''), 'Nothing overdue. Nice.')}
+      ${block('Due today', today.length, cols(['Task','Call','Meeting'].map(k=>[k,count(today,x=>x.kind===k)])), today.map(actRow).join(''), 'No tasks, calls or meetings due today.')}
+      ${block('Leads to follow up', fu.length, [...new Set(fu.map(l=>l.status))].map(k=>{const n=count(fu,l=>l.status===k); return `<div class="md-dim">${E(k)} · ${n}</div>${bar(n,fu.length)}`;}).join(''), fu.map(l=>`<div class="listrow" style="cursor:pointer" onclick="goTo('lead-detail',{type:'lead',id:'${l.id}'})"><div class="main"><div class="title rowlink">${E(l.name)} · ${E(l.company)}</div><div class="meta">${E(l.status)} · follow-up ${fmtDate(l.nextFollowup)}${l.nextFollowup<t?' (late)':''}</div></div></div>`).join(""), 'No leads waiting for a follow-up.')}
+      ${block('Deals closing within 7 days', closing.length, `<div class="md-dim">${money(closing)}</div>`+cols(days.map(d=>[dayName(d),count(closing,x=>x.closing===d)])), closing.map(d=>`<div class="listrow" style="cursor:pointer" onclick="goTo('deal-detail',{type:'deal',id:'${d.id}'})"><div class="main"><div class="title rowlink">${E(d.name)}</div><div class="meta">${fmtMoney(d.amount)} · ${E(d.stage)} · closes ${fmtDate(d.closing)}${d.closing<t?' (past due date)':''}</div></div></div>`).join(""), 'No deals due to close this week.')}
+      ${block('Stale deals', stale.length, cols([['14d',14,29],['30d',30,59],['60d',60,89],['90d+',90,1e9]].map(b=>[b[0],count(stale,x=>x.idle>=b[1]&&x.idle<=b[2])])), stale.map(x=>`<div class="listrow" style="cursor:pointer" onclick="goTo('deal-detail',{type:'deal',id:'${x.d.id}'})"><div class="main"><div class="title rowlink">${E(x.d.name)}</div><div class="meta">${fmtMoney(x.d.amount)} · ${E(x.d.stage)} · no activity for ${x.idle} days</div></div></div>`).join(""), 'Every open deal has had recent activity.')}
+      ${block('Coming up this week', upcoming.length, cols(days.map(d=>[dayName(d),count(upcoming,x=>x.due===d)])), upcoming.map(actRow).join(''), 'Nothing scheduled for the next 7 days.')}
+      </div>`;
+    window.acxDayExport = () => {
+      const q = v => { v = String(v==null?'':v); if(/^[=+\-@]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"'; };
+      const csv = ['Type,Title,Due,Owner'].concat(overdue.concat(today,upcoming).map(x=>[x.kind,x.title,x.due,x.owner].map(q).join(','))).join('\n');
+      const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); l.download = 'my-day.csv'; l.click();
+    };
   }
+  let dayOwner = '';
+  window.acxDayOwner = v => { dayOwner = v; renderView(); };
+  window.acxDaySearch = v => document.querySelectorAll('.md .checklist-item, .md .listrow').forEach(r => { r.style.display = r.textContent.toLowerCase().includes(v.toLowerCase()) ? '' : 'none'; });
 
   /* ---------- QUICK CONTACT + NOTES + TAGS ---------- */
   function currentEntity(){

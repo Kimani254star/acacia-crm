@@ -866,3 +866,22 @@ html[data-theme="dark"] #homePage .hp-mi{background:rgba(255,255,255,.06);}
   .crm-barlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .crm-dupgroup{border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px;}
   .crm-dupwhy{font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px;}
+
+/* ===== Login design ===== */
+#authScreen .auth-wrap{max-width:790px;width:94%;margin:auto;display:grid;grid-template-columns:1fr 1fr;background:#fff;border-radius:14px;overflow:hidden;font-family:system-ui,sans-serif}
+#authScreen .auth-side{display:flex;flex-direction:column;justify-content:space-between;gap:28px;padding:36px;color:#fff;background:linear-gradient(135deg,#1d5bf0,#1b4fd8)}
+#authScreen .auth-side *{color:#fff}
+#authScreen .ax-logo{display:inline-block;width:32px;height:32px;border-radius:7px;background:#fff;vertical-align:middle;margin-right:6px}
+#authScreen .ax-title{font-size:32px;font-weight:800}
+#authScreen .ax-tag{font-weight:700;margin:12px 0}
+#authScreen .auth-form-panel{position:relative;background:#fff;color:#0f172a;padding:48px 35px 32px}
+#authScreen .auth-form-panel h2,#authScreen .auth-form-panel label{color:#0f172a}
+#authScreen .auth-back{position:absolute;top:12px;right:20px;font-size:26px;color:#475569;cursor:pointer}
+#authScreen .auth-tabs{display:inline-flex;float:right;background:#f1f5f9;border:0;border-radius:8px;padding:3px}
+#authScreen .auth-tab{border:0;border-radius:6px;padding:5px 10px;font-size:12px;color:#475569;cursor:pointer}
+#authScreen .auth-tab.active{background:#fff;color:#0f172a}
+#authScreen .auth-field input,#authScreen .auth-field select{width:100%;box-sizing:border-box;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:10px 13px}
+#authScreen .auth-field :focus{outline:2px solid #3b82f6}
+#authScreen .auth-submit{width:100%;background:#1d5bf0;border-color:#1d5bf0;color:#fff;border-radius:8px}
+#authScreen .auth-switch a{color:#1d5bf0;cursor:pointer}
+@media(max-width:700px){#authScreen .auth-wrap{grid-template-columns:1fr}#authScreen .auth-side{display:none}}

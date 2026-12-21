@@ -333,34 +333,23 @@ window.addEventListener('appinstalled',hide)})();</script>
 <div id="authScreen">
   <div class="auth-wrap">
     <div class="auth-side">
-      <div>
-        <div class="brand">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2C12 2 8 5 8 9C8 11 9 12 9 12C6 12 3 14 2 18C4 17 6 17 7 17.5C5.5 19 4.5 21 4.5 22C7 21 9.5 19.5 10.5 18C10.2 20 10 21 10 22H14C14 21 13.8 20 13.5 18C14.5 19.5 17 21 19.5 22C19.5 21 18.5 19 17 17.5C18 17 20 17 22 18C21 14 18 12 15 12C15 12 16 11 16 9C16 5 12 2 12 2Z" fill="#D9A441"/></svg>
-          Acacia Books CRM
-        </div>
-        <div class="pitch">Manage leads, accounts, deals and follow-ups in one place — built for teams who want a clear view of every customer relationship.</div>
-        <div class="pitch-list">
-          <div>◆ Lead-to-deal conversion in one click</div>
-          <div>◆ Drag-and-drop sales pipeline</div>
-          <div>◆ Full customer activity timeline</div>
-          <div>◆ Built-in reports &amp; forecasting</div>
-        </div>
-      </div>
-      <div class="foot">Your data is stored locally in this browser.</div>
+      <div class="brand"><span class="ax-logo"></span> Acacia CRM</div>
+      <div><div class="ax-title">Welcome back</div><div class="ax-tag">Your whole business, in one place</div>
+      <div class="pitch">Leads, deals and follow-ups stay where you left them. Sign in and carry on.</div></div>
+      <div class="foot">Acacia Enterprise &amp; CRM Suite</div>
     </div>
     <div class="auth-form-panel">
-      <a class="auth-back" onclick="hpShowHome()">&larr; Back to site</a>
+      <a class="auth-back" onclick="hpShowHome()" aria-label="Close" title="Back to site">&times;</a>
       <div class="auth-tabs">
-        <div class="auth-tab active" id="tabLoginBtn" onclick="switchAuthTab('login')">Log In</div>
+        <div class="auth-tab active" id="tabLoginBtn" onclick="switchAuthTab('login')">Login</div>
         <div class="auth-tab" id="tabRegisterBtn" onclick="switchAuthTab('register')">Create Account</div>
       </div>
 
       <div id="loginPane">
-        <h2>Welcome back</h2>
-        <div class="sub">Log in to your Acacia Books CRM.</div>
+        <h2>Login</h2>
         <div class="auth-error" id="loginError"></div>
-        <div class="auth-field"><label>Company name</label><input id="loginCompany" type="text" autocomplete="organization" placeholder="Exactly as registered (or company ID)"></div>
         <div class="auth-field"><label>Email address</label><input id="loginEmail" type="email" autocomplete="username" placeholder="you@company.co.ke"></div>
+        <div class="auth-field"><label>Company name</label><input id="loginCompany" type="text" autocomplete="organization" placeholder="Exactly as registered (or company ID)"></div>
         <div class="auth-field"><label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••"></div>
         <button class="btn btn-primary auth-submit" onclick="handleLogin()">Log In</button>
         <div class="auth-switch">Don't have an account? <a onclick="switchAuthTab('register')">Create one</a></div>

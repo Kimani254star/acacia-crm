@@ -1,0 +1,142 @@
+    :root {
+      --bg-canvas: #0b0c10;
+      --bg-surface: #121318;
+      --bg-elevated: #181a21;
+      --border-color: #1e2028;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #7c3aed;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --app-font: 'Inter', system-ui, -apple-system, sans-serif;
+      --app-font-size: 18px;
+    }
+
+    html {
+      font-size: var(--app-font-size);
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--app-font);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Theme overrides for Light & Midnight OLED */
+    html.theme-light {
+      --bg-canvas: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f1f5f9;
+      --border-color: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+    }
+    html.theme-light body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+    }
+    html.theme-light .text-white {
+      color: #0f172a !important;
+    }
+    html.theme-light .text-slate-100,
+    html.theme-light .text-slate-200 {
+      color: #1e293b !important;
+    }
+    html.theme-light .text-slate-300,
+    html.theme-light .text-slate-400 {
+      color: #475569 !important;
+    }
+    html.theme-light .bg-indigo-600,
+    html.theme-light .bg-gradient-to-r,
+    html.theme-light .bg-gradient-to-br,
+    html.theme-light .bg-emerald-600,
+    html.theme-light .bg-amber-600,
+    html.theme-light .bg-rose-600 {
+      color: #ffffff !important;
+    }
+    html.theme-light .bg-indigo-600 *,
+    html.theme-light .bg-gradient-to-r *,
+    html.theme-light .bg-gradient-to-br * {
+      color: #ffffff !important;
+    }
+
+    html.theme-oled {
+      --bg-canvas: #000000;
+      --bg-surface: #070709;
+      --bg-elevated: #111115;
+      --border-color: #1c1c24;
+      --text-primary: #f8fafc;
+    }
+
+    /* Density helper */
+    body.density-compact .deal-card {
+      padding: 0.625rem !important;
+    }
+    body.density-compact td,
+    body.density-compact th {
+      padding-top: 0.45rem !important;
+      padding-bottom: 0.45rem !important;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-canvas);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a2e3d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3e4459;
+    }
+    .deal-card {
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+    .deal-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px -10px rgba(0,0,0,0.45);
+    }
+    .deal-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+    .kanban-col.drag-over {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    #sidebar .nav-item,#sidebar .nav-link{font-size:.9375rem}
+    @media print{body.printing>*:not(#printArea){display:none !important}body.printing{padding:0 !important;background:#fff}#printArea{display:block}}
+    .text-\[9px\]{font-size:.75rem !important}.text-\[10px\]{font-size:.8125rem !important}.text-\[11px\]{font-size:.875rem !important}.text-xs{font-size:.875rem !important;line-height:1.35 !important}.text-sm{font-size:1rem !important;line-height:1.4 !important}
+    .drawer-enter {
+      animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0.5; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .modal-enter {
+      animation: scaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes scaleIn {
+      from { transform: scale(0.96); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .toast-enter {
+      animation: toastUp 0.2s ease-out;
+    }
+    @keyframes toastUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .ov { color: var(--text-primary); }
+    .ov-card { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px; min-width: 0; }
+    .ov-btn { background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: 10px; padding: 8px 12px; font-size: 12px; color: var(--text-primary); }
+    .ov-main { background: #5ee0a0; border-color: #5ee0a0; color: #062015; font-weight: 600; }
+    .ov-dim { color: var(--text-secondary); }
+    .ov-hatch { background: repeating-linear-gradient(45deg, #2f7fa8 0 3px, #1d4f6e 3px 6px); border: 1px solid #5ab4d6; }

@@ -1,6 +1,6 @@
 /* Acacia Studio - works offline: the app files and the libraries it loads from CDNs are saved on first visit.
    Supabase (your data) is never cached here. Pages are fetched fresh when online and served from the saved copy when offline. */
-var V = 'acx-studio-v1';
+var V = 'acx-studio-v2';
 var LOCAL = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-32.png"];
 var CDN = ["https://cdn.tailwindcss.com", "https://unpkg.com/lucide@latest", "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"];
 var CDN_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];

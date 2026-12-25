@@ -2745,6 +2745,7 @@
 
     // Hooks used by the Books landing page (acacia-home.js wraps these).
     window.openLogin = () => openLoginModal('login');
+    window.acaciaHideLanding = () => localStorage.getItem('loggedInUser') ? hideLandingPage() : openLoginModal('login');
     window.showRegisterForm = () => openLoginModal('register');
     window.choosePlan = (plan) => openLoginModal('register', plan || null);
     window.addEventListener('DOMContentLoaded', () => {

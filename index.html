@@ -43,7 +43,7 @@
 
   <!-- Acacia Enterprise Landing Page Overlay (sign-in backdrop) -->
   <div id="landingPageOverlay" class="fixed inset-0 z-[100] bg-white dark:bg-[#0b1220]">
-    <div class="h-full flex items-center justify-center"><button type="button" onclick="openLoginModal('login')" class="px-6 py-3 rounded-lg bg-blue-600 text-white font-semibold">Sign In</button></div>
+    <iframe id="booksHome" src="landing.html" title="Acacia home" class="w-full h-full border-0"></iframe>
   </div>
 
   <div id="appShell" class="flex h-screen overflow-hidden">
@@ -547,6 +547,5 @@
 
   <script src="app.js"></script>
 <script src="acacia-access.js" data-app="crm" defer></script>
-<script src="acacia-home.js" data-session="acaciaCrmSession,loggedInUser"></script>
 </body>
 </html>
